@@ -131,9 +131,13 @@ def _message_text(data: Dict[str, Any]) -> str:
 
 
 def chat(settings, model: str, messages: List[Dict[str, Any]], temperature: float = 0.1, max_tokens: int = 1500,
-         timeout: int = 300, response_format: Optional[Dict[str, Any]] = None) -> str:
-    """The answer text. response_format is passed through as given (chat_json handles schema refusal)."""
+         timeout: int = 300, response_format: Optional[Dict[str, Any]] = None,
+         extra: Optional[Dict[str, Any]] = None) -> str:
+    """The answer text. response_format is passed through as given (chat_json handles schema refusal).
+    extra (2026-11-28): more request fields, e.g. {"reasoning_effort": "low"} for thinking models."""
     body: Dict[str, Any] = {"model": model, "temperature": temperature, "max_tokens": max_tokens, "messages": messages}
+    if extra:
+        body.update(extra)
     if response_format:
         body["response_format"] = response_format
     return _message_text(_post(settings, body, timeout))
@@ -299,6 +303,85 @@ def unload(settings, model: str) -> str:
     except Exception as error:                         # unloading is a nicety; a failure must not stop a run
         return f"unload {model} failed: {type(error).__name__}: {error}"
     return f"{kind} server: models are not unloaded by this tool"
+
+
+def load(settings, model: str) -> str:
+    """Load a model on the server (LM Studio: `lms load`, with LM Studio's own saved settings for that model).
+    Ollama loads on first use, so nothing to do. Returns what was done; never raises."""
+    if not model:
+        return "nothing to load"
+    kind = backend(settings)
+    try:
+        if kind == "lmstudio":
+            lms = _lms()
+            if not lms:
+                return "LM Studio's lms command not found; model not reloaded"
+            done = subprocess.run([lms, "load", model, "-y"], capture_output=True, text=True, timeout=600,
+                                  stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return f"lms load {model}: " + ((done.stdout or "") + (done.stderr or "")).strip()[-200:]
+    except Exception as error:                         # noqa: BLE001
+        return f"load {model} failed: {type(error).__name__}: {error}"
+    return f"{kind} server: {model} loads on first use"
+
+
+def restore_models(settings, before, log=print) -> None:
+    """Put the server back as it was (2026-11-18): unload every chat / vision model loaded now that was not loaded
+    before, then reload the ones that were loaded before and are gone. `before` = loaded_models() taken at the start
+    (None = unknown -> nothing is touched). Never raises."""
+    if before is None:
+        return
+    keep = [m["id"] for m in before if m.get("type") != "embeddings"]
+    now = loaded_models(settings) or []
+    for m in now:
+        if m.get("type") != "embeddings" and m["id"] not in keep:
+            log(f"[llm] {unload(settings, m['id'])}")
+    now_ids = {m["id"] for m in (loaded_models(settings) or [])}
+    for mid in keep:
+        if mid not in now_ids:
+            log(f"[llm] reloading what was loaded before: {load(settings, mid)}")
+
+
+# -- what is loaded (2026-11-18) --------------------------------------------------------------------------------------
+def loaded_models(settings) -> Optional[List[Dict[str, str]]]:
+    """The models the server has in memory now: [{'id', 'type'}] (type 'vlm' / 'llm' / 'embeddings' / ''), or None when
+    this server cannot say (then callers just ask for their model as before). LM Studio: GET /api/v0/models (state
+    'loaded'); Ollama: GET /api/ps. Never raises."""
+    import requests
+    root = _ollama_root(settings)
+    kind = backend(settings)
+    try:
+        if kind == "lmstudio":
+            data = requests.get(root + "/api/v0/models", headers=_headers(settings), timeout=10).json().get("data") or []
+            return [{"id": str(m.get("id")), "type": str(m.get("type") or "")} for m in data if m.get("state") == "loaded"]
+        if kind == "ollama":
+            data = requests.get(root + "/api/ps", timeout=10).json().get("models") or []
+            return [{"id": str(m.get("name") or m.get("model")), "type": ""} for m in data]
+    except Exception:                                   # noqa: BLE001 - unknown is fine, the request decides
+        return None
+    return None
+
+
+def prepare_model(settings, wanted: str, ok_models=(), eject_others: bool = True, log=print) -> str:
+    """Pick the model to call and make room for it, so a run does not stack a second model on top of whatever the
+    server already has loaded (2026-11-18, the vision check):
+      - `wanted` already loaded -> use it;
+      - else one of `ok_models` already loaded -> use that instead (it was tested good enough);
+      - else, with eject_others, unload every loaded chat / vision model first, then `wanted` loads on first use.
+    Embedding models are left alone. Returns the model id to use. Never raises."""
+    loaded = loaded_models(settings)
+    if loaded is None:
+        return wanted
+    chat_models = [m for m in loaded if m["type"] != "embeddings"]
+    ids = [m["id"] for m in chat_models]
+    use = wanted if wanted in ids else next((m for m in ids if m in set(ok_models or ())), None)
+    if use and use != wanted:
+        log(f"[llm] using {use}, already loaded (listed as good enough), instead of loading {wanted}")
+    use = use or wanted
+    if eject_others:
+        for other in ids:
+            if other != use:
+                log(f"[llm] {unload(settings, other)}")
+    return use
 
 
 # -- setup test -------------------------------------------------------------------------------------------------------

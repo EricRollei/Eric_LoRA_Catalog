@@ -10,6 +10,8 @@ it is safe to run any time. The same steps the old refresh_new_loras.bat ran:
      6 images       Civitai example images next to LoRAs that have none                       (internet)
      7 community    Civitai audience data for LoRAs not collected in the last 30 days         (internet)
                     (also keeps which other LoRAs each fetched image used - the pair data)
+     7a harvest     top community images of LoRAs never harvested (full refresh: also the 300 harvested longest
+                    ago) - what Discover's pair counts come from                                  (internet)
      7b pairs       LoRA pairs counted from those images (run.py pairs; offline, optional)
      8 cards        the LLM writes a card for every LoRA that has none                        (LLM, vision)
      9 genre-mood   genre and mood for cards that have none yet                               (LLM, text)
@@ -45,13 +47,20 @@ from .llm import backend, unload
 LOG_DIR = os.path.join(DATA_DIR, "logs")
 LOG_PATH = os.path.join(LOG_DIR, "refresh.log")
 STATUS_PATH = os.path.join(LOG_DIR, "refresh_status.json")
-INTERNET = {"identify", "crawl", "creators", "images", "community"}
+INTERNET = {"identify", "crawl", "creators", "images", "community", "harvest"}
 OPTIONAL = {"style", "pairs", "triggers", "marks", "prompts"}  # style: off unless settings.json "style_enabled"; none ever stops a refresh
-STEP_NAMES = ["index", "hash", "identify", "crawl", "creators", "images", "community", "pairs", "cards", "genre-mood",
+STEP_NAMES = ["index", "hash", "identify", "crawl", "creators", "images", "community", "harvest", "pairs", "cards", "genre-mood",
               "triggers", "review-all", "facets", "marks", "prompts", "style"]
 
 
-def plan(workers: int = 3, model: str = "", skip_internet: bool = False, only_steps: str = "") -> List[Tuple[str, List[str]]]:
+FULL_COMMUNITY_BATCH = 400     # full refresh: re-fetch at most this many over-30-day-old LoRAs per run (2026-11-18)
+
+
+def plan(workers: int = 3, model: str = "", skip_internet: bool = False, only_steps: str = "",
+         mode: str = "full") -> List[Tuple[str, List[str]]]:
+    """mode 'new' (2026-11-18): every step, but each only for LoRAs not processed yet - community data only for
+    LoRAs never fetched. 'full': community also re-fetches LoRAs fetched over 30 days ago, the oldest
+    FULL_COMMUNITY_BATCH per run. Cards, genre-mood and triggers only do new / changed LoRAs in both modes."""
     steps: List[Tuple[str, List[str]]] = []
     wanted = {s.strip() for s in only_steps.split(",") if s.strip()}
     for name in STEP_NAMES:
@@ -66,6 +75,10 @@ def plan(workers: int = 3, model: str = "", skip_internet: bool = False, only_st
             args = ["prompts", "build", "--auto"]   # 2026-10-29: skipped when prompt_library_auto is off
         if name == "triggers":
             args += ["--refresh"]          # the shelves in settings trigger_arches; only new or changed evidence
+        if name == "harvest" and mode != "new":
+            args += ["--oldest", "300"]
+        if name == "community":
+            args += ["--new-only"] if mode == "new" else ["--oldest", str(FULL_COMMUNITY_BATCH)]
         steps.append((name, args))
     return steps
 
@@ -101,7 +114,7 @@ def default_workers(settings: Settings) -> int:
 
 
 def run(settings: Settings, workers: int = 0, model: str = "", skip_internet: bool = False,
-        only_steps: str = "") -> int:
+        only_steps: str = "", mode: str = "full") -> int:
     """0 when every step finished (internet steps may have failed and been skipped), 1 when a step stopped the run.
     workers 0 = default_workers()."""
     workers = workers if workers > 0 else default_workers(settings)
@@ -110,10 +123,10 @@ def run(settings: Settings, workers: int = 0, model: str = "", skip_internet: bo
         names = ", ".join(f"{o['command']} (since {o['started']})" for o in others)
         print(f"[refresh] another run is going: {names}. Run this again when it has finished.")
         return 1
-    steps = plan(workers, model, skip_internet, only_steps)
+    steps = plan(workers, model, skip_internet, only_steps, mode)
     card_model = model or settings.card_model
     text_model = settings.genre_model
-    _log(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  refresh: {', '.join(n for n, _a in steps)} =====")
+    _log(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  refresh ({mode}): {', '.join(n for n, _a in steps)} =====")
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     run_py = os.path.join(TOOL_DIR, "run.py")
     started = time.strftime("%Y-%m-%d %H:%M:%S")

@@ -44,7 +44,7 @@ RUN_PY = os.path.join(config.TOOL_DIR, "run.py")
 # command -> allowed options: name -> (flag, kind). kind: bool | int | text
 COMMANDS: Dict[str, Dict[str, tuple]] = {
     "refresh": {"skip_internet": ("--skip-internet", "bool"), "workers": ("--workers", "int"),
-                "steps": ("--steps", "text")},
+                "steps": ("--steps", "text"), "mode": ("--mode", "text")},
     "index": {"force": ("--force", "bool")},
     "cards": {"force": ("--force", "bool"), "workers": ("--workers", "int"), "only": ("--only", "text")},
     "genre-mood": {"force": ("--force", "bool"), "only": ("--only", "text")},

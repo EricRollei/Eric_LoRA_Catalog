@@ -46,3 +46,11 @@ dev/*.jsonl
 
 # Large media (screen recordings, etc.)
 assets/
+
+# your sweep images added to cards (kept next to the catalog database)
+_card_examples/
+
+# One-off patch scripts, settings snapshots and local experiment output
+dev/patch_*.py
+dev/settings.json*
+dev/style_shift_test.*

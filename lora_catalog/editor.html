@@ -274,7 +274,19 @@ details.recipe summary { cursor:pointer; font-weight:600; }
 .rcp { margin:6px 0; }
 .rcp label { display:block; font-size:12px; color:var(--muted); }
 .rcp textarea { width:100%; box-sizing:border-box; font:12px/1.35 Consolas, monospace; }
+.cxgrid { display:flex; flex-direction:column; gap:10px; }
+.cxpair { border:1px solid var(--line); border-radius:6px; padding:6px; }
+.cxpair.main { border-color:#d4a017; }
+.cxpair .imgs { display:flex; gap:6px; }
+.cxpair .imgs figure { margin:0; flex:1; min-width:0; }
+.cxpair .imgs img { width:100%; border-radius:4px; display:block; cursor:zoom-in; }
+.cxpair figcaption { font-size:11px; color:var(--muted); }
+.cxpair .cxmeta { font-size:12px; margin-top:4px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.cxpair .cxmeta button { font-size:11px; padding:1px 6px; }
+.cxstyle { font-size:12px; margin:2px 0 8px; }
+.cxpair .cxeffect { font-size:12px; font-style:italic; margin-top:4px; color:var(--fg); opacity:.85; }
 </style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='2' width='19' height='24' rx='3' fill='%237a4a12' transform='rotate%2810 18 14%29'/%3E%3Crect x='4' y='5' width='19' height='25' rx='3' fill='%23f0a52a' stroke='%233a2508' stroke-width='1.5'/%3E%3Crect x='7.5' y='9' width='12' height='8' rx='1.5' fill='%233a2508'/%3E%3Cpath d='M8 13.5l3-2.5 2.5 2 2-1.5 3.5 3' fill='none' stroke='%23f0a52a' stroke-width='1.3'/%3E%3Crect x='7.5' y='20' width='12' height='2' rx='1' fill='%233a2508'/%3E%3Crect x='7.5' y='24' width='8' height='2' rx='1' fill='%233a2508'/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
@@ -472,7 +484,7 @@ async function open(i) {
   try { CARD = await api("/api/card?path=" + encodeURIComponent(QUEUE[i].path)); }
   catch (e) { msg(e.message, true); return; }
   WORDS = null; loadWords(CARD.path);           // prompt words panel fills in when this arrives
-  RECORD = null; loadRecord(CARD.path);         // sweep record panel too (2026-10-16)
+  RECORD = null; loadRecord(CARD.path); EXAMPLES = null; loadExamples(CARD.path);         // sweep record panel too (2026-10-16)
   const e = CARD.edit, k = CARD.card;
   STATE = {
     facets: JSON.parse(JSON.stringify(e ? Object.assign(Object.fromEntries(NEWER_FACETS.filter(n => !(n in (e.facets || {})))
@@ -725,7 +737,7 @@ function drawFacets() {
   let a = lookSummary() + groupsHtml(GROUPS_A);
   a += `<h2 class="group">About this LoRA</h2>`;
   a += textSection("artists", "Artists", "Whose work it imitates. Type to search the artist list; suggestions come from the LoRA's name.");
-  a += creatorSection() + triggerSection() + wordsSection() + weightSection() + recordSection();
+  a += creatorSection() + triggerSection() + wordsSection() + weightSection() + recordSection() + examplesSection();
   a += `<section class="facet"><h3>Notes</h3>
     <textarea id="notes" placeholder="Anything else: what it is great for, what it ruins, pairings that work...">${esc(STATE.notes)}</textarea></section>`;
   let b = `<div class="legend"><span class="chip sel">chosen</span> <span class="chip model">model picked, you removed</span>
@@ -995,6 +1007,87 @@ async function pickWords(variant, text, clear) {
 // Sweep record (2026-10-16, stacks.lora_record): every mark you gave this LoRA on the Sweeps page, summed up by
 // checkpoint, subject, weight, words and partners. Each mark stays its own observation; nothing here overwrites the
 // card - the offers below only fill a field (weight: then Save) or set a pick when you click them.
+// -- Your examples (2026-11-17): sweep images you added from the Sweeps page, with their no-LoRA reference -------------
+let EXAMPLES = null, EXSTYLE = null;
+function styleLine() {
+  const s = EXSTYLE && EXSTYLE.style;
+  let h = "";
+  if (s && s.n) {
+    const src = s.n_sweep ? `${s.n_sweep} sweep pair${s.n_sweep > 1 ? "s" : ""}${s.n_yours ? `, ${s.n_yours} yours` : ""}` : `${s.n} pair${s.n > 1 ? "s" : ""}`;
+    h += `<div class="cxstyle"><b>Style shift</b> (CSD, ${src}): ${s.shift}`
+      + (s.consistency != null ? ` &middot; consistency ${s.consistency}` : "")
+      + ` <span class="help">- how far it moves the look, and whether it pushes the same way on every prompt
+        (1 = always the same). Not a quality score.</span>`;
+    if ((s.similar || []).length) h += `<div>Closest effects among LoRAs with pairs: ` + s.similar.map(x =>
+      `<a href="#" data-cxgo="${esc(x.path)}" title="${x.n} pair(s)">${esc(x.name)}</a> ${x.score}`).join(" &middot; ") + `</div>`;
+    h += `</div>`;
+  }
+  const said = (EXAMPLES || []).filter(e => e.effect).map(e => e.effect);
+  if (said.length) h += `<div class="cxstyle"><b>What it changes</b> (vision model, ${said.length} pair${said.length > 1 ? "s" : ""})
+      <button id="cxcopy" title="Copy these descriptions, to use in the card's effect text if you agree with them">copy</button>
+      <span class="help">- read from your before / after pairs; nothing goes on the card unless you put it there.</span></div>`;
+  if (EXSTYLE && EXSTYLE.undescribed) h += `<div class="cxstyle"><button id="cxdescribe">Describe what the LoRA changes (${EXSTYLE.undescribed} pair${EXSTYLE.undescribed > 1 ? "s" : ""})</button>
+      <span class="help">the vision model compares each reference with its LoRA image (a few seconds per pair)</span></div>`;
+  if (EXSTYLE && EXSTYLE.unmeasured) h += EXSTYLE.style_ready
+    ? `<div class="cxstyle"><button id="cxmeasure">Measure style shift (${EXSTYLE.unmeasured} pair${EXSTYLE.unmeasured > 1 ? "s" : ""})</button></div>`
+    : `<div class="help">${EXSTYLE.unmeasured} pair(s) not measured: style search is off or not set up.</div>`;
+  return h;
+}
+async function loadExamples(path) {
+  try { const r = await api("/api/card_examples?path=" + encodeURIComponent(path));
+        if (CARD && CARD.path === path) { EXAMPLES = r.examples || []; EXSTYLE = r; redrawExamples(); } }
+  catch (e) { if (CARD && CARD.path === path) { EXAMPLES = {error: e.message}; redrawExamples(); } }
+}
+function examplesSection() {
+  return `<section class="facet"><h3>Your examples <span class="help">sweep images you added from the Sweeps page
+    (+ card): the reference without the LoRA, then with it - same prompt, seed and checkpoint. Private to this
+    machine.</span></h3><div id="cxbox">${examplesInner()}</div></section>`;
+}
+function examplesInner() {
+  if (EXAMPLES === null) return `<div class="help">loading...</div>`;
+  if (EXAMPLES.error) return `<div class="help">could not load: ${esc(EXAMPLES.error)}</div>`;
+  if (!EXAMPLES.length) return `<div class="help">None yet. On the Sweeps page, rate a one-LoRA cell 4-5 stars (you will
+    be offered) or click "+ card" on any one-LoRA cell.</div>`;
+  const img = (ex, which) => `/cardex?ex=${ex.id}&which=${which}&side=512`;
+  const full = (ex, which) => `/cardex?ex=${ex.id}&which=${which}&side=0`;
+  const per = (EXSTYLE && EXSTYLE.style && EXSTYLE.style.per_example) || {};
+  return styleLine() + `<div class="cxgrid">` + EXAMPLES.map(ex => {
+    const w = (ex.weights || []).filter(v => v != null);
+    const wt = w.length && w.every(v => v === w[0]) ? `@${w[0]}` : w.length ? `@${w.join("/")}` : "";
+    return `<div class="cxpair${ex.main ? " main" : ""}"><div class="imgs">${ex.pair ?
+        `<figure><a href="${full(ex, "ref")}" target="_blank"><img loading="lazy" src="${img(ex, "ref")}" alt=""></a><figcaption>reference (no LoRA)</figcaption></figure>` : ""}
+      <figure><a href="${full(ex, "lora")}" target="_blank"><img loading="lazy" src="${img(ex, "lora")}" alt=""></a><figcaption>with the LoRA ${esc(wt)}</figcaption></figure></div>
+      <div class="cxmeta" title="${esc(ex.prompt)}"><span>${esc(ckShort(ex.checkpoint))}</span>${ex.stars ? `<span>${"\u2605".repeat(ex.stars)}</span>` : ""}
+        ${per[ex.id] != null ? `<span title="CSD style shift of this pair">shift ${per[ex.id]}</span>` : ""}
+        <span class="help">${esc((ex.prompt || "").slice(0, 70))}${(ex.prompt || "").length > 70 ? "..." : ""}</span>
+        <button data-cxmain="${ex.id}">${ex.main ? "main example \u2713" : "make main"}</button>
+        <button data-cxdel="${ex.id}">remove</button></div>${ex.effect ? `<div class="cxeffect">${esc(ex.effect)}</div>` : ""}</div>`;
+  }).join("") + `</div>`;
+}
+function redrawExamples() { const b = $("#cxbox"); if (b) { b.innerHTML = examplesInner(); wireExamples(); } }
+function wireExamples() {
+  const box = $("#cxbox"); if (!box) return;
+  box.querySelectorAll("[data-cxmain]").forEach(el => el.onclick = async () => {
+    await api("/api/card_examples/main", {example: +el.dataset.cxmain}); loadExamples(CARD.path); });
+  box.querySelectorAll("[data-cxdel]").forEach(el => el.onclick = async () => {
+    if (!confirm("Remove this example from the card? (Your sweep keeps its own copy.)")) return;
+    await api("/api/card_examples/remove", {example: +el.dataset.cxdel}); loadExamples(CARD.path); });
+  const d = $("#cxdescribe");
+  if (d) d.onclick = async () => { d.disabled = true; d.textContent = "describing...";
+    try { const r = await api("/api/card_examples/describe", {path: CARD.path});
+          if ((r.errors || []).length && !r.described) { d.textContent = "failed: " + r.errors[0]; return; } }
+    catch (e) { d.textContent = "failed: " + e.message; return; }
+    loadExamples(CARD.path); };
+  const cp = $("#cxcopy");
+  if (cp) cp.onclick = async () => { const t = (EXAMPLES || []).filter(e => e.effect).map(e => e.effect).join("\n");
+    try { await navigator.clipboard.writeText(t); cp.textContent = "copied"; } catch (e) { cp.textContent = "copy failed"; } };
+  const m = $("#cxmeasure");
+  if (m) m.onclick = async () => { m.disabled = true; m.textContent = "measuring...";
+    const r = await api("/api/card_examples/measure", {path: CARD.path});
+    if (r.ok === false) { m.textContent = "not measured: " + r.error; return; } loadExamples(CARD.path); };
+  box.querySelectorAll("[data-cxgo]").forEach(el => el.onclick = ev => { ev.preventDefault();
+    const i = (QUEUE || []).findIndex(q => q.path === el.dataset.cxgo); if (i >= 0) open(i); else msg("that LoRA is not in the current list - search for it by name"); });
+}
 let RECORD = null;
 async function loadRecord(path) {
   try { const r = await api("/api/sweep_record?path=" + encodeURIComponent(path)); if (CARD && CARD.path === path) { RECORD = r; redrawRecord(); } }

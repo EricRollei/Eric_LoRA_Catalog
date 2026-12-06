@@ -59,6 +59,58 @@ header .count { margin-left:auto; color:var(--muted); font-size:13px; white-spac
 .overlay .bar input { flex:1; min-width:240px; background:#222; border:1px solid #444; border-radius:6px; padding:5px 8px; color:#eee; }
 .overlay .bar button { background:#2a2a2a; border:1px solid #555; color:#eee; border-radius:6px; padding:5px 12px; cursor:pointer; }
 .overlay .bar .v { font-weight:600; }
+/* 3-column zoom (2026-11-01): prompt left, image middle, every control right */
+.overlay { --zside: min(420px, 20vw); }   /* both side panels; the two button columns need ~410px (2026-11-01) */
+.overlay .zlayout { flex:1; display:grid; grid-template-columns:var(--zside) minmax(0, 1fr) var(--zside); min-height:0; }
+.overlay.noinfo .zlayout { grid-template-columns:0 minmax(0, 1fr) var(--zside); }
+.overlay.inspect .zlayout { grid-template-columns:0 minmax(0, 1fr) 0; }
+.overlay.noinfo .zleft, .overlay.inspect .zleft, .overlay.inspect .zright { display:none; }
+.overlay .zcenter { display:flex; min-width:0; min-height:0; }
+.overlay .zcenter .strip { flex:1; }
+.overlay .info.zleft { max-height:none; overflow:auto; padding:16px 14px; font-size:13.5px; line-height:1.55; border-right:1px solid #333; }
+.overlay .info.zleft .set { margin-bottom:10px; } .overlay .info.zleft .words { margin-bottom:10px; }
+.overlay .zright { display:flex; flex-direction:column; gap:10px; padding:12px 10px 14px; overflow:auto; min-height:0; border-left:1px solid #333; }
+.overlay .zright .bar { padding:0; gap:6px; }
+.overlay .zright .bar .v { flex-basis:100%; font-size:15px; }
+.overlay .zright .bar .fitinfo { flex-basis:100%; }
+.overlay .zright #ov_notes { width:100%; box-sizing:border-box; background:#222; border:1px solid #444; border-radius:6px; padding:6px 8px; color:#eee; font-size:13px; }
+.overlay .tags.cols { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:0; align-items:start; }
+.overlay .tags .tcol { display:flex; flex-direction:column; gap:4px; min-width:0; }
+.overlay .tags .tcol .lbl { width:auto; margin-bottom:2px; }
+.overlay .tags .tcol button { text-align:left; border-radius:6px; padding:3px 7px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.overlay .tags .tcol.praise .lbl { color:#6cc28f; } .overlay .tags .tcol.flaw .lbl { color:#ef7a6c; }
+.overlay .zhud { position:absolute; top:10px; left:14px; font-size:13px; color:#ddd; background:rgba(0,0,0,.55); padding:3px 9px; border-radius:6px; display:none; }
+.overlay.inspect .zhud { display:block; }
+.overlay .zflash { position:absolute; top:44px; left:50%; transform:translateX(-50%); background:rgba(20,20,20,.9); border:1px solid #666; color:#fff; padding:6px 14px; border-radius:8px; font-size:15px; opacity:0; transition:opacity .25s; pointer-events:none; }
+.overlay .zflash.on { opacity:1; }
+#ov_inspbtn.on { background:#2f4a68; border-color:#8fc3ff; }
+.vmsg { color:var(--muted); font-size:12px; white-space:nowrap; }
+.overlay .vis { margin-top:14px; padding-top:10px; border-top:1px solid #333; font-size:12.5px; line-height:1.45; }
+.overlay .vis .vh { color:#8fc3ff; font-weight:600; margin-bottom:4px; }
+.overlay .vis .vreason { color:#ef7a6c; }
+.overlay .vis .vrow { color:#ccc; } .overlay .vis .vrow.core { color:#fff; font-weight:600; }
+.overlay .vis .vnote { color:#999; font-weight:400; } .overlay .vis .vmeta { color:#777; margin-top:4px; font-size:11px; }
+.overlay .vis .vy { color:#6cc28f; } .overlay .vis .vp { color:#e0b040; } .overlay .vis .vn { color:#ef7a6c; }
+.vbadge { display:inline-block; font-size:11px; padding:0 5px; margin-right:5px; border-radius:8px; background:#2f4a68; color:#cfe3ff; cursor:help; }
+/* Breakpoints (2026-11-01). Wide (> 1600 px): prompt | image | controls. Medium (1100-1600 px): image | controls, the
+   prompt slides in over the image with Q. Narrow (< 1100 px or a tall window): controls below the image.
+   The two button columns become one when the controls panel is narrower than 380 px. */
+.overlay .zlayout { position:relative; }
+.overlay .zright { container-type:inline-size; }
+@container (max-width: 380px) { .overlay .tags.cols { grid-template-columns:1fr; } }
+@media (max-height: 900px) { .overlay .tags .tcol { gap:2px; } .overlay .tags .tcol button { padding:1px 7px; } }
+@media (max-width: 1600px), (max-aspect-ratio: 1/1) {
+  .overlay { --zside: min(400px, 34vw); }
+  .overlay .zlayout, .overlay.noinfo .zlayout { grid-template-columns:0 minmax(0, 1fr) var(--zside); }
+  .overlay .zleft, .overlay.noinfo .zleft { display:none; position:absolute; left:0; top:0; bottom:0; z-index:3;
+    width:min(440px, 85vw); background:rgba(14,14,14,.96); box-shadow:4px 0 18px rgba(0,0,0,.6); }
+  .overlay.infoover .zleft { display:block; }
+}
+@media (max-width: 1100px), (max-aspect-ratio: 1/1) {
+  .overlay .zlayout, .overlay.noinfo .zlayout { grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 1fr) auto; }
+  .overlay .zright { max-height:46vh; border-left:none; border-top:1px solid #333; }
+}
+.overlay.inspect .zlayout { grid-template-columns:0 minmax(0, 1fr) 0 !important; grid-template-rows:minmax(0, 1fr) !important; }
 .overlay .info { padding:2px 16px 0; font-size:13px; line-height:1.45; color:#ddd; max-height:24vh; overflow:auto; }
 .overlay .info .set { color:#bbb; margin-bottom:3px; } .overlay .info .set > * { margin-right:6px; }
 .overlay .info .stg { color:#8fc3ff; font-weight:700; } .overlay .info .sep { margin-left:8px; }
@@ -108,7 +160,46 @@ dialog#share .files { display:grid; grid-template-columns:repeat(auto-fill, minm
 dialog#share .files a { display:block; font-size:11px; overflow-wrap:anywhere; text-decoration:none; }
 dialog#share .files img { width:100%; aspect-ratio:3 / 2; object-fit:contain; background:var(--soft); border-radius:4px; display:block; }
 @media (max-width:700px) { #grid { grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); } header select#sweep { max-width:100%; } }
+.marks .cx { margin-left:6px; font-size:11px; padding:1px 6px; border-radius:4px; }
+.marks .cx.done { opacity:.6; }
+#cxoffer { position:fixed; right:18px; bottom:18px; z-index:60; display:none; gap:8px; align-items:center;
+  background:var(--panel, #222); border:1px solid var(--line, #555); border-radius:8px; padding:10px 12px;
+  box-shadow:0 6px 24px rgba(0,0,0,.4); font-size:13px; }
+#cxoffer.on { display:flex; }
+.overlay .scores { margin-top:8px; font-size:14px; line-height:1.55; }
+.overlay .scores .sh { font-weight:600; color:#ddd; }
+.overlay .scores .sv { color:#9fd3ff; font-variant-numeric:tabular-nums; }
+.overlay .scores .sm { color:#888; font-size:12px; }
+.overlay .scores .rk { color:#bbb; font-size:12.5px; margin-left:4px; }
+.tile .cap .sbadge { color:#9fd3ff; font-weight:600; }
+.overlay .scores .rk.good { color:#7ee08a; } .overlay .scores .rk.bad { color:#f08a7e; }
+.cmphead { grid-column:1 / -1; flex-basis:100%; width:100%; box-sizing:border-box; padding:10px 4px 2px; font-size:13.5px; border-top:2px solid #b08a3e; margin-top:6px; }
+.tile .cap .ckname { color:#9fd3ff; }
+/* 2026-11-25: one size up for the long review sessions; the caption names checkpoint + LoRA(s) */
+.overlay figcaption { font-size:15px; padding:8px 4px; }
+.overlay figcaption .ckcap { color:#9fd3ff; font-weight:400; }
+.overlay .info.zleft { font-size:15.5px; line-height:1.5; }
+.overlay .info { font-size:14.5px; }
+.overlay .zright #ov_notes { font-size:14.5px; }
+.overlay .tags button, .overlay .tags .tcol button { font-size:13.5px; }
+.overlay .tags .lbl { font-size:12.5px; }
+.overlay .vis { font-size:14px; } .overlay .vis .vmeta { font-size:12.5px; }
+.overlay .bar .fitinfo { font-size:13.5px; }
+.overlay .zright .bar button { font-size:14px; }
+.overlay .zhud { font-size:14.5px; }
+#cxoffer img { width:48px; height:48px; object-fit:cover; border-radius:4px; }
+#cxoffer.inzoom { position:static; box-shadow:none; background:#1d2a38; border-color:#8fc3ff; color:#eee; flex-wrap:wrap; }
+#cxoffer.inzoom button { background:#2a2a2a; border:1px solid #555; color:#eee; border-radius:6px; padding:3px 12px; cursor:pointer; }
+/* 2026-11-18: explicit grid places - a hidden side panel no longer pulls the image into a 0-wide column (the V-panels bug) */
+.overlay .zleft { grid-column:1; grid-row:1; } .overlay .zcenter { grid-column:2; grid-row:1; } .overlay .zright { grid-column:3; grid-row:1; }
+@media (max-width: 1100px), (max-aspect-ratio: 1/1) { .overlay .zcenter { grid-column:1 / -1; grid-row:1; } .overlay .zright { grid-column:1 / -1; grid-row:2; } }
+.overlay.inspect .zcenter { grid-column:1 / -1 !important; grid-row:1 !important; }
+/* 2026-11-18: one image big (Tab), flip with J or up / down */
+.overlay figure.off { display:none; }
+.overlay #strip figure img { cursor:zoom-in; } .overlay.solo #strip figure img { cursor:zoom-out; }
+#ov_solobtn.on { background:#2f4a68; border-color:#8fc3ff; }
 </style>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='1' y='1' width='30' height='30' rx='5' fill='%233a2508'/%3E%3Crect x='5' y='5' width='10' height='10' rx='2' fill='%23f0a52a'/%3E%3Crect x='17' y='5' width='10' height='10' rx='2' fill='%23f0a52a'/%3E%3Crect x='5' y='17' width='10' height='10' rx='2' fill='%23f0a52a'/%3E%3Crect x='17' y='17' width='10' height='10' rx='2' fill='%237a4a12'/%3E%3Cpath d='M19 22l2.5 2.5 4.5-5' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
@@ -124,12 +215,21 @@ dialog#share .files img { width:100%; aspect-ratio:3 / 2; object-fit:contain; ba
     <option value="all">every kind</option><option value="stack">stacks</option><option value="single">singles</option>
     <option value="baseline">baseline</option>
   </select>
+  <select id="sortby" title="Sort the sweep by a score from scores.csv (best first) - or keep the plan order"><option value="">plan order</option></select>
+  <label title="Compare checkpoints: the same prompt, seed and settings across every checkpoint, one row each - rate them side by side"><input type="checkbox" id="cmp"> compare checkpoints</label>
+  <select id="cmpblock" title="Which test of the checkpoint tester to compare"><option value="" selected>every test</option><option value="A">A - reference recipe (rate these)</option>
+    <option value="B1">B1 - samplers x steps</option><option value="B2">B2 - shift mu</option><option value="B3">B3 - eta</option><option value="B4">B4 - cond_rebalance</option>
+    <option value="C">C - LoRAs</option><option value="D">D - distill</option></select>
+  <a id="rptlink" href="#" target="_blank" title="Per-checkpoint summary of this sweep: categories vs the base model, settings, LoRA response, distill" style="margin:0 6px">Checkpoint report</a>
   <select id="size" title="Tile size"><option value="220">small</option><option value="300" selected>medium</option><option value="420">large</option></select>
   <button id="resultsbtn" title="Everything you have marked, by stack and by LoRA pair">Results</button>
   <button id="followbtn" title="The stacks you marked good, as lines for the Sweep Plan: paste them into lora_files and set stack_parts to build up (A, A+B, A+B+C) or leave one out">Follow-up</button>
   <button id="sharebtn" title="Labelled strips / single images to post (Civitai, Reddit ...): settings on top, each LoRA's name, weight, creator and Civitai number under its image - optionally your stars and notes">Share sheets</button>
   <button id="importbtn" style="display:none" title="Bring the ratings typed into this sweep's review workbook (sweep_review.xlsx) in as marks: rating -> stars, notes -> notes">Import workbook ratings</button>
-  <span class="keys" title="Flaws: S signature, T text, R frame, F changes character/face, I ignores prompt, E same face, H faces/hands, A anatomy, X artifacts, O overcooked, W style didn't show, V oversaturated, B soft/blurry, N NSFW. Praise: C colour, D detail, G composition, L lighting, U texture, K keeps subject, P follows prompt, M mood. Rate the baseline cells too: they show how hard the prompt is.">1-5 stars &middot; 0 clear &middot; + / - stronger / weaker &middot; letters = flaw / praise (highlighted on the buttons) &middot; arrows &middot; Space zoom</span>
+  <button id="visionbtn" style="display:none" title="Let the local vision model check every cell of this sweep and set tags: signature or watermark, unwanted NSFW, unwanted text (a trigger word drawn as text), follows / ignores the prompt. Cells already checked are skipped, so a tag you remove stays removed. About 3 s per image.">Check with vision model</button>
+  <button id="visionre" style="display:none" title="Check every cell again with the current rules. The model's own earlier tags are replaced; a model tag you removed is not put back; your own tags stay.">Re-check</button>
+  <span id="visionmsg" class="vmsg"></span>
+  <span class="keys" title="Flaws: S signature, T text, R frame, F changes character/face, I ignores prompt, E same face, H faces/hands, A anatomy, X artifacts, O overcooked, W style didn't show, Y oversaturated, B soft/blurry, N NSFW. Praise: C colour, D detail, G composition, L lighting, U texture, K keeps subject, P follows prompt, M mood. Rate the baseline cells too: they show how hard the prompt is.">1-5 stars &middot; 0 clear &middot; + / - stronger / weaker &middot; letters = flaw / praise (highlighted on the buttons) &middot; arrows &middot; Space zoom</span>
   <span class="count" id="count"></span>
 </header>
 <div class="info" id="info"></div>
@@ -161,16 +261,26 @@ dialog#share .files img { width:100%; aspect-ratio:3 / 2; object-fit:contain; ba
   <div class="files" id="sh_files"></div>
 </dialog>
 <div class="overlay" id="overlay">
-  <div class="strip" id="strip"></div>
-  <div class="info" id="ov_info"></div>
+ <div class="zlayout">
+  <div class="info zleft" id="ov_info"></div>
+  <div class="zcenter"><div class="strip" id="strip"></div></div>
+  <div class="zright">
   <div class="bar"><span class="v" id="ov_v"></span>
-    <input id="ov_notes" placeholder="note on this cell (saved with the mark): what works, what breaks…" spellcheck="false">
     <span class="st"><button data-s="1">1</button><button data-s="2">2</button><button data-s="3">3</button><button data-s="4">4</button><button data-s="5">5 ★</button></span>
     <span class="pu"><button data-p="weaker" title="try it weaker next time (key −)">− weaker</button><button data-p="stronger" title="try it stronger next time (key +)">+ stronger</button></span>
     <span class="fitinfo" id="ov_fit"></span>
     <button id="ov_infobtn" title="Show or hide the prompt and settings of this cell (key Q). Yellow = differs between the cells of this sweep.">Q prompt &amp; settings</button>
+    <button id="ov_inspbtn" title="Hide both side panels to inspect fine detail (key V). Every key keeps working.">V panels</button>
+    <button id="ov_civbtn" title="Create a DRAFT post on Civitai with this image (and its no-LoRA reference when there is one), optionally with a review of the LoRA. You publish it on Civitai.">Post to Civitai</button>
+    <button id="ov_solobtn" title="Show one image big instead of side by side (key Tab, or click an image). J or the up / down arrows flip between the reference and the LoRA image in place.">Tab one big</button>
     <button data-v="">0 clear</button><button id="ov_close">Esc close</button></div>
   <div class="tags" id="ov_tags"></div>
+  <input id="ov_notes" placeholder="note: what works, what breaks" spellcheck="false">
+    <div id="ov_scores" class="scores"></div>
+  </div>
+ </div>
+ <div class="zhud" id="ov_hud"></div>
+ <div class="zflash" id="ov_flash"></div>
 </div>
 
 <script>
@@ -195,7 +305,9 @@ async function loadSweeps() {
     || `<option value="">no sweeps found</option>`;
   const last = recall("sweep");
   const loraFirst = list.find(s => s.lora_mode);
-  sel.value = last && list.some(s => s.id === last) ? last : (loraFirst ? loraFirst.id : (list[0] ? list[0].id : ""));
+  const asked = new URLSearchParams(location.search).get("id");       // opened from a link (Ekphrasis Review): that sweep
+  sel.value = asked && list.some(s => s.id === asked) ? asked
+    : last && list.some(s => s.id === last) ? last : (loraFirst ? loraFirst.id : (list[0] ? list[0].id : ""));
 }
 async function loadSweep() {
   const id = $("#sweep").value;
@@ -223,11 +335,106 @@ function caption(c) {
                  c.seed != null ? "seed " + c.seed : ""].filter(Boolean).join(" · ");
   const clip = c.clip != null && c.clip > 4 ? ` <span class="warn" title="clipped pixels: over ~4% often means a blown, over-saturated stack">clip ${c.clip.toFixed(1)}%</span>` : "";
   const full = (c.info && c.info.prompt) || c.prompt || "";       // hover: the whole prompt (2026-10-30)
-  return `${c.kind ? `<span class="kind ${c.kind}">${c.kind}</span>` : ""}${stack}<div class="meta"${full ? ` title="${esc(full)}"` : ""}>${extra}${clip}</div>`;
+  return `${c.kind ? `<span class="kind ${c.kind}">${c.kind}</span>` : ""}${stack}<div class="meta"${full ? ` title="${esc(full)}"` : ""}>${c.vision ? `<span class="vbadge" title="vision model: ${esc((c.vision.found || []).join(", ") || "nothing found")}${c.vision.score != null ? " \u00b7 prompt " + Math.round(c.vision.score) : ""}">\u25c9 ${c.vision.score != null ? Math.round(c.vision.score) : "\u2713"}</span>` : ""}${extra}${clip}</div>`;
+}
+// -- scores.csv (Eric Sweep Folder Scorer, 2026-12-02): UniPercept + the analysers, shown in the zoom panel ----------
+const SCORE_NAMES = {"unip.iqa": "quality (UniPercept IQA)", "unip.iaa": "aesthetics (UniPercept IAA)", "unip.ista": "structure (UniPercept ISTA)",
+  "comp.composition_score": "composition", "comp.thirds_score": "thirds", "comp.balance_score": "balance", "comp.leading_lines_score": "leading lines",
+  "blur7.variance": "sharpness (blur variance)", "blur7.grain_amount": "grain", "blur7.bokeh_coefficient": "bokeh",
+  "noise4.digital_noise_level": "digital noise", "noise4.film_grain_level": "film grain", "noise4.jpeg_artifact_level": "JPEG artefacts"};
+// the cell's own number - the one in the spreadsheet and the file name (2026-12-02; POS is only the place in this view)
+function cellNo(c) {
+  if (c.index != null) return c.index;
+  const m = /cell_(\d+)/.exec(c.file || ""); return m ? +m[1] : null;
+}
+// Sort by score (2026-12-02): the options are the scores this sweep has
+let SORT_FOR = null;
+function fillSortBy() {
+  const sel = $("#sortby"); if (!sel || SORT_FOR === SWEEP) return;
+  SORT_FOR = SWEEP;
+  const have = new Set(); for (const c of SWEEP.cells || []) Object.keys(c.scores || {}).forEach(k => have.add(k));
+  const keep = sel.value || recall("sortby") || "";
+  const opts = [["", "plan order"], ["stars", "your stars"]];
+  if (have.has("unip.iqa") && have.has("unip.iaa")) opts.push(["iqa+iaa", "UniPercept quality + aesthetics"]);
+  for (const k of Object.keys(SCORE_NAMES)) if (have.has(k)) opts.push([k, SCORE_NAMES[k]]);
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${v ? "sort: " : ""}${esc(l)}</option>`).join("");
+  sel.value = opts.some(o => o[0] === keep) ? keep : "";
+}
+function sortBadge(c) {
+  const sk = $("#sortby") && $("#sortby").value; if (!sk || sk === "stars") return "";
+  const s = c.scores || {};
+  const v = sk === "iqa+iaa" ? (s["unip.iqa"] != null && s["unip.iaa"] != null ? s["unip.iqa"] + s["unip.iaa"] : null) : s[sk];
+  if (v == null) return `<span class="sbadge">no score</span><br>`;
+  const r = sk === "iqa+iaa" ? null : rankOf(sk, +v);
+  return `<span class="sbadge">${(+v).toFixed(Math.abs(v) >= 100 ? 0 : 1)}${r ? ` &middot; top ${r.top}%` : ""}</span><br>`;
+}
+// Rank within the sweep (2026-12-02): for each score, where this image stands among all the sweep's scored images.
+// Lower is better for the noise / grain / artefact measures; higher for the rest.
+const LOWER_IS_BETTER = new Set(["noise4.digital_noise_level", "noise4.film_grain_level", "noise4.jpeg_artifact_level", "blur7.grain_amount"]);
+let RANK_CACHE = {sweep: null, lists: {}};
+function rankLists() {
+  if (RANK_CACHE.sweep === SWEEP) return RANK_CACHE.lists;
+  const lists = {};
+  for (const cell of (SWEEP && SWEEP.cells) || []) {
+    for (const [k, v] of Object.entries(cell.scores || {})) (lists[k] = lists[k] || []).push(+v);
+  }
+  for (const k of Object.keys(lists)) lists[k].sort((a, b) => LOWER_IS_BETTER.has(k) ? a - b : b - a);   // best first
+  RANK_CACHE = {sweep: SWEEP, lists};
+  return lists;
+}
+function rankOf(k, v) {
+  const L = rankLists()[k]; if (!L || L.length < 2) return null;
+  const better = LOWER_IS_BETTER.has(k) ? L.filter(x => x < v).length : L.filter(x => x > v).length;
+  return {pos: better + 1, n: L.length, top: Math.max(1, Math.round(100 * (better + 1) / L.length))};
+}
+function drawScores(c) {
+  const box = $("#ov_scores"); if (!box) return;
+  const s = c && c.scores;
+  if (!s || !Object.keys(s).length) { box.innerHTML = ""; return; }
+  const keys = Object.keys(s).sort((a, b) => (a.startsWith("unip") ? 0 : 1) - (b.startsWith("unip") ? 0 : 1));
+  box.innerHTML = `<div class="sh">Scores <span class="sm">(scores.csv - rank among this sweep's ${rankLists()[keys[0]] ? rankLists()[keys[0]].length : "?"} images)</span></div>` + keys.map(k => {
+    const r = rankOf(k, +s[k]);
+    const cls = !r ? "" : r.top <= 25 ? "rk good" : r.top > 75 ? "rk bad" : "rk";
+    return `<div>${esc(SCORE_NAMES[k] || k)}: <span class="sv">${(+s[k]).toFixed(Math.abs(s[k]) >= 100 ? 0 : Math.abs(s[k]) >= 10 ? 1 : 3)}</span>`
+      + (r ? ` <span class="${cls}" title="${r.pos} of ${r.n} - ${LOWER_IS_BETTER.has(k) ? "lower" : "higher"} counts as better">#${r.pos} &middot; top ${r.top}%</span>` : "") + `</div>`;
+  }).join("")
+    + (keys.some(k => k.startsWith("unip")) ? "" : `<div class="sm">no UniPercept columns - run the scorer with use_unipercept on</div>`);
+}
+// -- compare checkpoints (2026-11-29): same prompt / seed / settings in one row per group ---------------------------
+let MULTI_CKPT = false;      // compare view only on sweeps with several checkpoints (2026-11-30)
+const CMP = () => MULTI_CKPT && !!($("#cmp") && $("#cmp").checked);
+let CMP_SEEN = "";
+function cmpOrder(list) {
+  const blk = $("#cmpblock").value;
+  const rows = list.filter(c => c.group && (!blk || c.block === blk));
+  const order = new Map();
+  rows.forEach(c => { if (!order.has(c.group)) order.set(c.group, order.size); });
+  const isBase = c => /krea2_turbo_bf16/i.test(c.checkpoint || "");
+  return rows.sort((a, b) => order.get(a.group) - order.get(b.group) || (isBase(b) - isBase(a)) || String(a.checkpoint).localeCompare(String(b.checkpoint)));
+}
+function cmpHead(c, i) {
+  if (!CMP() || (i > 0 && VIEW[i - 1].group === c.group)) return "";
+  let g = {}; try { g = JSON.parse(c.group); } catch (e) {}
+  const set = ["s1_sampler", "sigma_profile", "s1_schedule", "s1_steps", "shift_mu_s1", "s1_eta", "cond_rebalance", "lora_stack"]
+    .filter(k => g[k] !== undefined && g[k] !== false).map(k => `${k.replace("s1_", "")} ${g[k]}`).join(" &middot; ");
+  return `<div class="cmphead"><b>${esc(c.block || "")}</b> &nbsp; seed ${esc(g._seed)} &nbsp; ${set} <span class="muted">- ${esc((g.prompt || "").slice(0, 140))}...</span></div>`;
 }
 function draw() {
   document.documentElement.style.setProperty("--tile", $("#size").value + "px");
   VIEW = filtered();
+  fillSortBy();
+  const sk = $("#sortby").value;
+  if (sk) {                                    // 2026-12-02: best first by the chosen score; unscored images last
+    const val = c => sk === "iqa+iaa" ? ((c.scores || {})["unip.iqa"] ?? NaN) + ((c.scores || {})["unip.iaa"] ?? NaN)
+      : sk === "stars" ? (c.stars ?? NaN) : ((c.scores || {})[sk] ?? NaN);
+    const lower = LOWER_IS_BETTER.has(sk);
+    VIEW = [...VIEW].sort((a, b) => { const x = val(a), y = val(b);
+      if (isNaN(x)) return isNaN(y) ? 0 : 1; if (isNaN(y)) return -1; return lower ? x - y : y - x; });
+  }
+  MULTI_CKPT = new Set(((SWEEP && SWEEP.cells) || VIEW).map(c => c.checkpoint).filter(Boolean)).size > 1;
+  for (const idc of ["#cmp", "#cmpblock", "#rptlink"]) { const e = $(idc); if (e) (e.closest("label") || e).style.display = MULTI_CKPT ? "" : "none"; }
+  if (CMP()) VIEW = cmpOrder(VIEW);
+  if ($("#rptlink") && SWEEP) $("#rptlink").href = "/report?id=" + encodeURIComponent(SWEEP.id);
   const marked = SWEEP.cells.filter(c => c.stars || c.verdict).length;
   $("#count").textContent = `${VIEW.length} shown · ${marked}/${SWEEP.cells.length} rated`;
   const flawSet = new Set((SWEEP.flaws || []).map(f => f.tag));
@@ -237,12 +444,12 @@ function draw() {
     c.fit != null ? `<span title="prompt fit: how close this prompt is to the LoRA's own prompts (0-1)">fit ${c.fit}</span>` : "",
     c.ptype ? esc(c.ptype) : "", (!c.stars && c.verdict) ? `old mark: ${esc(c.verdict)}` : ""].filter(Boolean).join(" · ");
   POS = Math.min(POS, Math.max(0, VIEW.length - 1));
-  $("#grid").innerHTML = VIEW.map((c, i) => `<div class="tile ${c.verdict || ""}${i === POS ? " on" : ""}" data-i="${i}">
+  $("#grid").innerHTML = VIEW.map((c, i) => cmpHead(c, i) + `<div class="tile ${c.verdict || ""}${i === POS ? " on" : ""}" data-i="${i}">
       ${c.file ? `<img loading="lazy" src="/sweepimg?id=${encodeURIComponent(SWEEP.id)}&file=${encodeURIComponent(c.file)}&side=512" alt="">`
                : `<div class="failed">FAILED: ${esc(c.error || "")}</div>`}
-      <div class="cap">${caption(c)}${tagLine(c)}${extras(c) ? `<div class="meta">${extras(c)}</div>` : ""}${
+      <div class="cap">${sortBadge(c)}${CMP() && c.checkpoint ? `<b class="ckname">${esc(c.checkpoint)}</b><br>` : ""}${caption(c)}${tagLine(c)}${extras(c) ? `<div class="meta">${extras(c)}</div>` : ""}${
         c.notes ? `<div class="meta">✎ ${esc(c.notes)}</div>` : ""}</div>
-      ${c.file ? `<div class="marks"><button class="p${c.push === "weaker" ? " on" : ""}" data-p="weaker" title="try it weaker next time (key −)">▼</button>${
+      ${c.file ? `<div class="marks">${c.kind === "single" ? cxButton(c) : ""}<button class="p${c.push === "weaker" ? " on" : ""}" data-p="weaker" title="try it weaker next time (key −)">▼</button>${
         [1, 2, 3, 4, 5].map(n => `<button class="s${(c.stars || 0) >= n ? " on" : ""}" data-s="${n}" title="${n} star${n > 1 ? "s" : ""} (key ${n})">★</button>`).join("")
         }<button class="p${c.push === "stronger" ? " on" : ""}" data-p="stronger" title="try it stronger next time (key +)">▲</button>${
         c.words_pick ? `<button class="w${c.words_done ? " done" : ""}" data-w="1" title="Use this cell's prompt words for this LoRA on this sweep's checkpoint (shown in the card editor's Prompt words). Shift-click: for every checkpoint.">${c.words_done ? "words used" : "use words"}</button>` : ""}</div>` : ""}</div>`).join("")
@@ -253,12 +460,15 @@ function draw() {
       mark(VIEW[i], {stars: VIEW[i].stars === s ? 0 : s}, false); return; }
     if (ev.target.dataset.p !== undefined) { setPos(i); const p = ev.target.dataset.p;
       mark(VIEW[i], {push: VIEW[i].push === p ? "" : p}, false); return; }
+    if (ev.target.dataset.cx !== undefined) { setPos(i); addToCard(VIEW[i]); return; }
     if (ev.target.dataset.w !== undefined) { setPos(i); useWords(VIEW[i], ev.shiftKey ? "all" : "checkpoint"); return; }
     setPos(i); if (ev.target.tagName === "IMG") openZoom();
   });
 }
+var OFFER_POS = -1;
 function setPos(i) {
   POS = Math.max(0, Math.min(VIEW.length - 1, i));
+  if (OFFER_POS >= 0 && POS !== OFFER_POS) { OFFER_POS = -1; hideOffer(); }   // moved on: the offer goes
   document.querySelectorAll(".tile").forEach(el => el.classList.toggle("on", +el.dataset.i === POS));
   const on = document.querySelector(".tile.on"); if (on) on.scrollIntoView({block:"nearest", behavior:"smooth"});
 }
@@ -299,6 +509,40 @@ async function mark(cell, change, advance) {
         if (r.verdict === null && r.stars === null && !(r.tags || []).length && !r.push) cell.fit = null;
         if (ZOOMED) drawZoomBar(); }
   catch (e) { Object.assign(cell, before); draw(); alertBar("not saved: " + e.message); }
+  if (change.stars >= 4) offerCard(cell);
+}
+// -- Your examples on the LoRA card (2026-11-17) ----------------------------------------------------------------------
+// A one-LoRA cell (+ its no-LoRA reference when the sweep has one) can be added to the LoRA's card. Rating a cell 4-5
+// stars OFFERS it (never automatic); the button on each tile adds any cell.
+const CX_DECLINED = new Set();
+function cxButton(c) {
+  return `<button class="cx${c.on_card ? " done" : ""}" data-cx="1" title="${c.on_card ? "on the LoRA's card - click to refresh it"
+    : "Add this image (and its no-LoRA reference, if the sweep has one) to the LoRA's card"}">${c.on_card ? "on card" : "+ card"}</button>`;
+}
+async function addToCard(cell) {
+  if (!cell || !cell.file) return;
+  hideOffer();
+  try {
+    const r = await api("/api/card_examples/add", {id: SWEEP.id, file: cell.file});
+    if (r.ok === false) throw new Error(r.error);
+    cell.on_card = true; draw();
+    $("#count").textContent = `added to ${r.lora}'s card` + (r.pair ? " (with its reference)" : " (no reference in this sweep)");
+  } catch (e) { alertBar("not added: " + e.message); }
+}
+function hideOffer() { const o = $("#cxoffer"); if (o) o.classList.remove("on"); }
+function offerCard(cell) {
+  if (!cell || cell.kind !== "single" || cell.on_card || CX_DECLINED.has(cell.file) || !(cell.stars >= 4)) return;
+  let o = $("#cxoffer");
+  if (!o) { o = document.createElement("div"); o.id = "cxoffer"; document.body.appendChild(o); }
+  // 2026-11-18: bottom-right; stays until you answer, or until you move on to another image (setPos) - no timer.
+  OFFER_POS = POS;
+  const thumb = `/sweepimg?id=${encodeURIComponent(SWEEP.id)}&file=${encodeURIComponent(cell.file)}&side=128`;
+  o.innerHTML = `<img src="${thumb}" alt=""><span>Add this pair (${cell.stars}★) to <b>${esc(cell.display || cell.stack)}</b>'s card?</span>
+    <button id="cx_yes">Add</button><button id="cx_no">No</button>`;
+  o.classList.add("on");
+  $("#cx_yes").onclick = () => addToCard(cell);
+  $("#cx_no").onclick = () => { CX_DECLINED.add(cell.file); hideOffer(); };
+  clearTimeout(o._t);
 }
 // a flaw's shortcut letter underlined in its name when the name holds it, else shown after it
 function keyed(tag, key) {
@@ -322,10 +566,13 @@ function toggleTag(cell, t) {
 function drawTags() {
   const c = VIEW[POS]; if (!c) return;
   const on = t => (c.tags || []).includes(t) ? " on" : "";
-  $("#ov_tags").innerHTML = `<span class="lbl">flaws</span>` + (SWEEP.flaws || []).map(f =>
-      `<button class="flaw${on(f.tag)}" data-t="${esc(f.tag)}" title="${f.cause === "training" ? "shows whatever the prompt: how the LoRA was made" : f.cause === "fit" ? "depends on the prompt: outside its range?" : "depends on the weight"}">${keyed(f.tag, f.key)}</button>`).join("")
-    + `<div style="flex-basis:100%;height:0"></div><span class="lbl">praise</span>` + (SWEEP.praise || []).map(t =>
-      `<button class="praise${on(t)}" data-t="${esc(t)}">${keyed(t, (SWEEP.praise_keys || {})[t])}</button>`).join("");
+  // 2026-11-01: Praise | Flaws as two narrow columns side by side in the right panel
+  $("#ov_tags").classList.add("cols");
+  $("#ov_tags").innerHTML = `<div class="tcol praise"><span class="lbl">praise</span>` + (SWEEP.praise || []).map(t =>
+      `<button class="praise${on(t)}" data-t="${esc(t)}" title="${esc(t)}">${keyed(t, (SWEEP.praise_keys || {})[t])}</button>`).join("")
+    + `</div><div class="tcol flaw"><span class="lbl">flaws</span>` + (SWEEP.flaws || []).map(f =>
+      `<button class="flaw${on(f.tag)}" data-t="${esc(f.tag)}" title="${esc(f.tag)} - ${f.cause === "training" ? "shows whatever the prompt: how the LoRA was made" : f.cause === "fit" ? "depends on the prompt: outside its range?" : "depends on the weight"}">${keyed(f.tag, f.key)}</button>`).join("")
+    + `</div>`;
   document.querySelectorAll("#ov_tags button").forEach(b => b.onclick = () => toggleTag(VIEW[POS], b.dataset.t));
   document.querySelectorAll(".overlay .st button").forEach(b => b.classList.toggle("on", +b.dataset.s === (c.stars || 0)));
   document.querySelectorAll(".overlay .pu button").forEach(b => b.classList.toggle("on", b.dataset.p === (c.push || "")));
@@ -416,22 +663,54 @@ function partsOf(c) {
   const base = SWEEP.cells.find(x => x.file && x.kind === "baseline" && x.prompt === c.prompt && x.seed === c.seed);
   return (base ? [base] : []).concat(parts.slice(0, 7));
 }
-function openZoom() {
+// One image big (2026-11-18): Tab (or a click on an image) shows a single image at full size instead of the pair;
+// J or up / down flips between the reference and the LoRA image in place, for close comparison. Remembered.
+var SOLO = recall("solo") === "1", SOLO_AT = -1;
+function soloShow() {
+  const figs = [...document.querySelectorAll("#strip figure")];
+  const on = SOLO && figs.length > 1;
+  $("#overlay").classList.toggle("solo", on);
+  $("#ov_solobtn").classList.toggle("on", SOLO);
+  if (!on) { figs.forEach(f => f.classList.remove("off")); return; }
+  if (SOLO_AT < 0 || SOLO_AT >= figs.length) SOLO_AT = figs.length - 1;     // start on the LoRA image
+  figs.forEach((f, i) => f.classList.toggle("off", i !== SOLO_AT));
+}
+function toggleSolo(at) {
+  SOLO = !SOLO; remember("solo", SOLO ? "1" : "0");
+  if (at !== undefined) SOLO_AT = at;
+  openZoom(true);
+  flash(SOLO ? "one image big - J or ↑↓ flips, Tab: side by side" : "side by side");
+}
+function flipSolo() {
+  const figs = [...document.querySelectorAll("#strip figure")];
+  if (!SOLO || figs.length < 2) return;
+  SOLO_AT = (SOLO_AT + 1) % figs.length; soloShow();
+  const cap = figs[SOLO_AT].querySelector("figcaption"); flash(cap ? cap.textContent.split(" · ")[0] : "");
+}
+function openZoom(keepAt) {
   const c = VIEW[POS]; if (!c || !c.file) return;
   ZOOMED = true;
+  if (keepAt !== true) SOLO_AT = -1;
   const figs = partsOf(c).map(p => ({c: p, main: false})).concat([{c, main: true}]);
   $("#strip").innerHTML = figs.map(f => `<figure class="${f.main ? "main" : ""}">
-      <img src="/sweepimg?id=${encodeURIComponent(SWEEP.id)}&file=${encodeURIComponent(f.c.file)}&side=${figs.length > 1 ? 1024 : 0}" alt="">
-      <figcaption>${f.c.kind === "baseline" ? "baseline (no swept LoRA)" : (f.main ? "" : "part: ") + esc(f.c.display || f.c.stack || f.c.label)}${
+      <img src="/sweepimg?id=${encodeURIComponent(SWEEP.id)}&file=${encodeURIComponent(f.c.file)}&side=${figs.length > 1 && !SOLO ? 1024 : 0}" alt="">
+      <figcaption>${f.c.checkpoint ? `<span class="ckcap">${esc(f.c.checkpoint)}</span> &nbsp;&middot;&nbsp; ` : ""}${f.c.kind === "baseline" ? "baseline (no swept LoRA)" : (f.main ? "" : "part: ") + (f.c.civitai_url ? `<a href="${esc(f.c.civitai_url)}" target="_blank" rel="noopener" title="open this LoRA on Civitai (new tab)" style="color:inherit;text-decoration:underline">${esc(f.c.display || f.c.stack || f.c.label)}</a>` : esc(f.c.display || f.c.stack || f.c.label))}${
         f.c.stars ? ` · ${"★".repeat(f.c.stars)}` : f.c.verdict ? ` · ${f.c.verdict}` : (!f.main && f.c.kind === "baseline" ? " · not rated (rate it: it shows how hard the prompt is)" : "")}</figcaption></figure>`).join("");
+  document.querySelectorAll("#strip figure img").forEach((im, i) => im.onclick = () => figs.length > 1 && toggleSolo(SOLO ? undefined : i));
+  soloShow();
   $("#ov_notes").value = c.notes || "";
+  drawScores(c);
+  $("#overlay").classList.toggle("inspect", INSPECT);
+  $("#ov_inspbtn").classList.toggle("on", INSPECT);
   drawZoomBar();
   $("#overlay").classList.add("on");
 }
 function drawZoomBar() {
   const c = VIEW[POS];
-  $("#ov_v").textContent = c ? `${POS + 1}/${VIEW.length} · ${c.stars ? c.stars + "★" : c.verdict ? "old mark: " + c.verdict : "not rated"}${c.subject ? " · " + c.subject : ""}` : "";
+  $("#ov_v").textContent = c ? `${POS + 1}/${VIEW.length}${cellNo(c) != null ? " \u00b7 cell #" + cellNo(c) : ""} · ${c.stars ? c.stars + "★" : c.verdict ? "old mark: " + c.verdict : "not rated"}${c.subject ? " · " + c.subject : ""}` : "";
   $("#ov_fit").textContent = c && c.fit != null ? `prompt fit ${c.fit}${c.ptype ? " (" + c.ptype + ")" : ""}` : "";
+  if (c && c.vision) $("#ov_fit").textContent += ` \u00b7 vision ${c.vision.score != null ? Math.round(c.vision.score) : "\u2713"}${(c.vision.found || []).length ? ": " + c.vision.found.join(", ") : ""}`;
+  $("#ov_hud").textContent = $("#ov_v").textContent;
   drawTags();
   drawInfo();
 }
@@ -442,9 +721,10 @@ $("#ov_close").onclick = closeZoom;
 var INFO_ON = recall("info") !== "0";
 function drawInfo() {
   const box = $("#ov_info"), btn = $("#ov_infobtn"), c = VIEW[POS];
+  $("#overlay").classList.toggle("noinfo", !INFO_ON);         // the prompt column (2026-11-01)
   if (btn) btn.classList.toggle("on", INFO_ON);
   if (!box) return;
-  if (!INFO_ON || !c || !c.info) { box.style.display = "none"; return; }
+  if ((!INFO_ON && !zNarrow()) || !c || !c.info) { box.style.display = "none"; return; }
   const i = c.info;
   const set = (i.settings || []).map(s => s.stage ? (s.t ? `<span class="stg">${esc(s.t)}</span>` : `<span class="sep"></span>`)
     : s.vary ? `<b class="vary" title="differs between the cells of this sweep">${esc(s.t)}</b>` : `<span>${esc(s.t)}</span>`).join(" ");
@@ -452,8 +732,153 @@ function drawInfo() {
     + (i.words ? `<div class="words" title="the trigger words added for this cell">${esc(i.words)}</div>` : "")
     + `<div class="pr">${i.prompt ? esc(i.prompt) : "<i>the Ultra panel's prompt (not stored in this sweep)</i>"}</div>`;
   box.style.display = "";
+  drawVisionDetail(c);
 }
-function toggleInfo() { INFO_ON = !INFO_ON; remember("info", INFO_ON ? "1" : "0"); drawInfo(); }
+// medium / narrow windows (2026-11-01): Q slides the prompt in over the image instead of taking width
+function zNarrow() { return window.matchMedia("(max-width: 1600px), (max-aspect-ratio: 1/1)").matches; }
+function toggleInfo() {
+  if (zNarrow()) { $("#overlay").classList.toggle("infoover"); drawInfo(); return; }
+  INFO_ON = !INFO_ON; remember("info", INFO_ON ? "1" : "0"); drawInfo();
+}
+// Inspect view (2026-11-01): Z hides both side panels; a small flash confirms what a key did, since the buttons are hidden.
+var INSPECT = recall("inspect") === "1";
+var FLASH_T = null;
+function flash(text) {
+  const f = $("#ov_flash"); if (!f) return;
+  f.textContent = text; f.classList.add("on");
+  clearTimeout(FLASH_T); FLASH_T = setTimeout(() => f.classList.remove("on"), 900);
+}
+function toggleInspect() {
+  INSPECT = !INSPECT; remember("inspect", INSPECT ? "1" : "0");
+  $("#overlay").classList.toggle("inspect", INSPECT);
+  $("#ov_inspbtn").classList.toggle("on", INSPECT);
+  flash(INSPECT ? "panels off - V brings them back" : "panels on");
+}
+$("#ov_inspbtn").onclick = toggleInspect;
+$("#ov_solobtn").onclick = () => toggleSolo();
+// -- Post to Civitai (2026-11-20): a draft post with the image or the pair, plus an optional review of the LoRA ----------
+$("#ov_civbtn").onclick = () => civitaiDialog(VIEW[POS]);
+async function civitaiDialog(cell) {
+  if (!cell || !cell.file) return;
+  let inf;
+  try { inf = await (await fetch(`/api/civitai/info?id=${encodeURIComponent(SWEEP.id)}&file=${encodeURIComponent(cell.file)}`)).json(); }
+  catch (e) { alertBar("Civitai: " + e.message); return; }
+  if (inf.error) { alertBar("Civitai: " + inf.error); return; }
+  const lora = inf.lora, stars = cell.stars || inf.stars || 0;
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:90;display:flex;align-items:center;justify-content:center";
+  box.innerHTML = `<style>.cvdlg input:not([type=checkbox]), .cvdlg textarea, .cvdlg select, .cvdlg button { background:#2b2b2b; color:#eee;
+      border:1px solid #666; border-radius:4px; padding:4px 6px; font:inherit; } .cvdlg button { padding:4px 14px; cursor:pointer; }
+      .cvdlg button:disabled { opacity:.6; } .cvdlg ::placeholder { color:#999; } .cvdlg a { color:#8fc3ff; }</style>
+    <div class="cvdlg" style="background:#1e1e1e;color:#eee;border:1px solid #666;border-radius:8px;padding:16px;width:min(560px,94vw);font-size:13px">
+    <div style="font-size:15px;font-weight:bold;margin-bottom:8px">Post to Civitai - as a draft</div>
+    ${inf.has_key ? "" : '<div style="color:#f88">No Civitai API key in the catalog settings (civitai_api_key).</div>'}
+    ${(inf.posted_before || []).length ? `<div style="color:#fc6">Posted before: ${inf.posted_before.map(p => `<a href="${esc(p.url)}" target="_blank">${esc(p.created)}</a>`).join(", ")}</div>` : ""}
+    <div>LoRA: <b>${lora ? esc(lora.name) : "(not a one-LoRA cell)"}</b>${lora && !lora.version_id ? ' <span style="color:#f88">(no Civitai id - not linked, no review)</span>' : lora && lora.ids_from ? ' <span style="color:#aaa">(Civitai id from the file name)</span>' : ""} &middot; checkpoint ${esc(inf.checkpoint)}</div>
+    <label style="display:block;margin:8px 0 2px">Title</label><input id="cv_title" style="width:100%" value="${esc(inf.title)}">
+    <label style="display:block;margin:8px 0 2px">Description (optional)</label><textarea id="cv_detail" style="width:100%;min-height:44px"></textarea>
+    <label style="display:block;margin-top:6px"><input type="checkbox" id="cv_pair" ${inf.pair ? "checked" : "disabled"}> also post the no-LoRA reference, as image 2, captioned "reference - no LoRA"${inf.pair ? " (the post is then credited per image, not linked to the LoRA as a whole)" : " (no reference in this sweep)"}</label>
+    <label style="display:block"><input type="checkbox" id="cv_prompt"> include the prompt (off: only the resources and settings go with the images)</label>
+    <div style="margin-top:8px;padding:8px;border:1px solid #444;border-radius:6px">
+      <label><input type="checkbox" id="cv_rev" ${!(lora && lora.model_id) ? "disabled" : (stars && stars < 3) ? "" : "checked"}> also review the LoRA on its Civitai page</label>
+      <span style="color:#aaa">${!(lora && lora.model_id) ? "" : !stars ? "- not rated yet: a thumbs up" : stars < 3 ? `- you rated it ${stars}\u2605: no review` : `- your ${stars}\u2605 and a thumbs up`}</span>
+      <div style="margin:4px 0 0 22px">rating <select id="cv_rating">${[5, 4, 3, 2, 1].map(n => `<option ${n === (stars >= 3 ? stars : 5) ? "selected" : ""}>${n}</option>`).join("")}</select>
+        <label style="margin-left:10px"><input type="checkbox" id="cv_rec" checked> recommended (thumbs up)</label>
+        <textarea id="cv_revtxt" placeholder="review text (optional, Markdown)" style="width:100%;min-height:40px;margin-top:4px"></textarea></div></div>
+    <label style="display:block;margin-top:6px"><input type="checkbox" id="cv_pub" checked> publish straight away (off: stays a draft you publish on Civitai)</label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><span id="cv_msg" style="margin-right:auto"></span>
+      <button id="cv_no">Cancel</button><button id="cv_go">Post and publish</button></div></div>`;
+  document.body.appendChild(box);
+  const close = () => box.remove();
+  box.querySelector("#cv_no").onclick = close;
+  box.addEventListener("keydown", e => e.stopPropagation());              // typing here must not trigger the rating keys
+  box.querySelector("#cv_pub").onchange = e => { box.querySelector("#cv_go").textContent = e.target.checked ? "Post and publish" : "Create draft"; };
+  box.querySelector("#cv_go").onclick = async () => {
+    const go = box.querySelector("#cv_go"), msg = box.querySelector("#cv_msg");
+    go.disabled = true; msg.textContent = "uploading...";
+    const body = {id: SWEEP.id, file: cell.file, pair: box.querySelector("#cv_pair").checked,
+      include_prompt: box.querySelector("#cv_prompt").checked, title: box.querySelector("#cv_title").value,
+      detail: box.querySelector("#cv_detail").value, publish: box.querySelector("#cv_pub").checked,
+      review: box.querySelector("#cv_rev").checked ? {rating: +box.querySelector("#cv_rating").value,
+        recommended: box.querySelector("#cv_rec").checked, details: box.querySelector("#cv_revtxt").value} : null};
+    try {
+      const r = await api("/api/civitai/post", body);
+      if (r.ok === false) throw new Error(r.error);
+      const rv = r.review ? (r.review.ok ? (r.review.updated ? " Review updated." : " Review posted.") : " Review NOT posted: " + r.review.error) : "";
+      msg.innerHTML = `${r.published ? "Published" : "Draft created"}: <a href="${esc(r.url)}" target="_blank">open on Civitai</a>.${esc(rv)}`;
+      go.textContent = "Done"; go.onclick = close; go.disabled = false;
+    } catch (e) { msg.textContent = "not posted: " + e.message; go.disabled = false; }
+  };
+}
+
+// Vision detail in the zoom's left panel (2026-11-01 v2): what the model checked and what it answered.
+var VDETAIL = {};
+async function drawVisionDetail(c) {
+  const box = $("#ov_info");
+  if (!box || !c || !c.vision || !SWEEP) return;
+  const key = SWEEP.id + "|" + c.file;
+  let d = VDETAIL[key];
+  if (!d) {
+    try { d = await (await fetch("/api/stacks/vision?id=" + encodeURIComponent(SWEEP.id) + "&file=" + encodeURIComponent(c.file))).json(); }
+    catch (e) { return; }
+    VDETAIL[key] = d;
+  }
+  if (VIEW[POS] !== c || !d.checked) return;
+  const a = d.answers || {}, items = (d.checklist || {}).items || [];
+  const ans = {}; (a.answers || []).forEach(x => { ans[+x.n] = x; });
+  const mark = s => { s = String(s || "").toLowerCase(); return s.startsWith("y") ? '<b class="vy">\u2713</b>' : s.startsWith("p") ? '<b class="vp">~</b>' : '<b class="vn">\u2717</b>'; };
+  const yn = v => String(v || "").toLowerCase().startsWith("y") ? "yes" : "no";
+  const rows = items.map((it, i) => { const x = ans[i + 1] || {}; return `<div class="vrow${it.weight === "core" ? " core" : ""}">${mark(x.answer)} ${esc(it.requirement)}${x.note ? ` <span class="vnote">- ${esc(x.note)}</span>` : ""}</div>`; }).join("");
+  const html = `<div class="vis"><div class="vh">Vision check \u00b7 prompt ${d.score != null ? Math.round(d.score) : "-"}${(d.found || []).length ? " \u00b7 " + esc(d.found.join(", ")) : ""}</div>
+    ${(d.reasons || []).map(r => `<div class="vreason">${esc(r)}</div>`).join("")}
+    ${rows}
+    <div class="vrow">extra / substituted subjects: <b>${yn(a.extra_subjects)}</b>${a.extra_what ? " - " + esc(a.extra_what) : ""}</div>
+    <div class="vrow">signature: <b>${yn(a.signature)}</b> \u00b7 nudity: <b>${yn(a.nudity)}</b>${(d.checklist || {}).asks_for_nudity ? " (prompt asks for it)" : ""} \u00b7 text: <b>${yn(a.text)}</b>${a.text_reads ? ' "' + esc(a.text_reads) + '"' : ""}</div>
+    <div class="vmeta">${esc(d.model || "")} \u00b7 ${esc((d.checked_at || "").replace("T", " "))} \u00b7 bold = core</div></div>`;
+  box.querySelectorAll(".vis").forEach(e => e.remove());
+  box.insertAdjacentHTML("beforeend", html);
+}
+// Vision check (2026-11-01, vision_check.py): the button in the header runs the local vision model over the sweep and
+// sets real tags; the header shows how far it is, every checked tile shows a small badge.
+var VPOLL = null, VTICKS = 0;
+async function visionStatus() {
+  if (!SWEEP) return null;
+  try {
+    const s = await (await fetch("/api/stacks/vision?id=" + encodeURIComponent(SWEEP.id))).json();
+    const m = $("#visionmsg"), b = $("#visionbtn");
+    b.style.display = "";
+    if (s.running) {
+      b.textContent = "Stop vision check";
+      m.textContent = s.phase ? `vision: ${s.phase} ...` : `vision: ${s.checked}/${s.total} checked, ${s.tagged} tagged ...`;
+    } else {
+      b.textContent = s.total && s.checked >= s.total ? "Vision checked \u2713" : s.checked ? "Check the rest with vision model" : "Check with vision model";
+      m.textContent = s.checked ? `${s.checked}/${s.total} checked, ${s.tagged} tagged${s.last ? " \u00b7 " + s.last.replace("T", " ").slice(0, 16) : ""}` : "";
+    }
+    m.title = s.error ? "last error: " + s.error : `vision model: ${s.model || "?"}`;
+    $("#visionre").style.display = (!s.running && s.checked) ? "" : "none";
+    if (s.running && !VPOLL) VPOLL = setInterval(visionTick, 4000);
+    if (!s.running && VPOLL) { clearInterval(VPOLL); VPOLL = null; await loadSweep(); }
+    return s;
+  } catch (e) { return null; }
+}
+async function visionTick() {
+  const s = await visionStatus();
+  if (s && s.running && ++VTICKS % 8 === 0) await loadSweep();        // tags appear on the tiles while it runs
+}
+$("#visionbtn").onclick = async () => {
+  if (!SWEEP) return;
+  const stopping = $("#visionbtn").textContent.startsWith("Stop");
+  try { await api("/api/stacks/vision", {id: SWEEP.id, action: stopping ? "stop" : "start"}); } catch (e) {}
+  visionStatus();
+};
+$("#visionre").onclick = async () => {
+  if (!SWEEP || !confirm("Check every cell of this sweep again with the current rules (about 4 s per image)?")) return;
+  VDETAIL = {};
+  try { await api("/api/stacks/vision", {id: SWEEP.id, action: "recheck"}); } catch (e) {}
+  visionStatus();
+};
+{ const _loadSweep = loadSweep; loadSweep = async (...a) => { const r = await _loadSweep(...a); visionStatus(); return r; }; }
+
 $("#ov_infobtn").onclick = toggleInfo;
 document.querySelectorAll(".overlay .bar button[data-v]").forEach(b => b.onclick = () =>
   mark(VIEW[POS], b.dataset.v ? {verdict: b.dataset.v} : {clear: true}, !!b.dataset.v));
@@ -494,8 +919,19 @@ document.addEventListener("keydown", ev => {
   const k = ev.key.toLowerCase();
   const cols = Math.max(1, Math.round($("#grid").clientWidth / ((document.querySelector(".tile")?.offsetWidth || 300) + 12)));
   if (k === "q") { ev.preventDefault(); toggleInfo(); return; }      // prompt & settings strip (2026-10-30)
+  if (ZOOMED && k === "tab") { ev.preventDefault(); toggleSolo(); return; }                       // one image big (2026-11-18)
+  if (ZOOMED && SOLO && (k === "j" || k === "arrowup" || k === "arrowdown")) { ev.preventDefault(); flipSolo(); return; }
   const flawKey = (SWEEP.flaws || []).find(f => f.key && f.key === k);
   const praiseKey = Object.entries(SWEEP.praise_keys || {}).find(([_t, key]) => key === k);
+  if (k === "z") { ev.preventDefault(); if (ZOOMED) closeZoom(); else openZoom(); return; }   // Z = zoom view (2026-11-01)
+  if (k === "v" && ZOOMED) { ev.preventDefault(); toggleInspect(); return; }        // V = side panels on / off
+  if (ZOOMED && INSPECT && VIEW[POS]) {             // nothing on screen shows the change: say it
+    const ft = flawKey ? flawKey.tag : praiseKey ? praiseKey[0] : null;
+    if (ft) flash(((VIEW[POS].tags || []).includes(ft) ? "removed: " : "\u2713 ") + ft);
+    else if (/^[0-5]$/.test(k)) flash(k === "0" ? "cleared" : k + " \u2605");
+    else if (k === "+" || k === "=") flash("+ stronger");
+    else if (k === "-" || k === "_") flash("\u2212 weaker");
+  }
   if (flawKey) { ev.preventDefault(); toggleTag(VIEW[POS], flawKey.tag); }
   else if (praiseKey) { ev.preventDefault(); toggleTag(VIEW[POS], praiseKey[0]); }
   else if (k === "+" || k === "=" || k === "-" || k === "_") { ev.preventDefault(); const c = VIEW[POS];
@@ -516,6 +952,11 @@ $("#sweep").onchange = () => loadSweep().catch(e => alertBar(e.message));
   try { await loadSweeps(); await loadSweep(); }
   catch (e) { $("#grid").innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`; }
 })();
+$("#cmp").checked = recall("cmp2") === "1";
+$("#cmpblock").value = recall("cmpblock2") || "";
+$("#cmp").onchange = () => { remember("cmp2", $("#cmp").checked ? "1" : "0"); POS = 0; draw(); };
+$("#cmpblock").onchange = () => { remember("cmpblock2", $("#cmpblock").value); POS = 0; draw(); };
+$("#sortby").onchange = () => { remember("sortby", $("#sortby").value); POS = 0; draw(); };
 </script>
 </body>
 </html>

@@ -82,6 +82,7 @@ def main(argv=None) -> int:
     reap.add_argument("--only", default="")
     reap.add_argument("--limit", type=int, default=0)
     reap.add_argument("--force", action="store_true", help="re-fetch LoRAs already harvested")
+    reap.add_argument("--oldest", type=int, default=0, help="also re-fetch the N harvested longest ago")
     pair = sub.add_parser("pairs", help="count LoRA pairs from the harvest; --show <name>, --wishlist")
     pair.add_argument("--show", default="", help="a LoRA's best partners (part of its name)")
     pair.add_argument("--wishlist", action="store_true", help="LoRAs you do not own that pair well with yours, "
@@ -101,6 +102,8 @@ def main(argv=None) -> int:
     comm.add_argument("--limit", type=int, default=0)
     comm.add_argument("--force", action="store_true", help="fetch again even if fetched in the last --refresh-days")
     comm.add_argument("--refresh-days", type=int, default=30)
+    comm.add_argument("--new-only", action="store_true", help="only LoRAs never fetched (the 'Add new LoRAs' refresh)")
+    comm.add_argument("--oldest", type=int, default=0, help="of the due LoRAs, only the N fetched longest ago")
     comm.add_argument("--score", action="store_true", help="recompute the scores only (no network)")
     comm.add_argument("--show", default=None, help="print what was collected for LoRAs whose name contains this")
     prm = sub.add_parser("prompts", help="the prompt library: build (merge new prompts in), stats, export with "
@@ -201,6 +204,9 @@ def main(argv=None) -> int:
     fresh.add_argument("--model", default="", help="cards: another vision model than settings.card_model")
     fresh.add_argument("--skip-internet", action="store_true", help="leave out the Civitai steps")
     fresh.add_argument("--steps", default="", help="only these steps, comma list (e.g. cards,genre-mood,facets)")
+    fresh.add_argument("--mode", default="full", choices=["new", "full"],
+                       help="new = only LoRAs not processed yet (fast, everyday); full = also re-fetch Civitai "
+                            "audience data that is over 30 days old (the oldest few hundred per run)")
     drop = sub.add_parser("unload", help="free an LLM's memory on LM Studio / Ollama")
     drop.add_argument("--model", default="", help="model id (default: settings.card_model and the text model)")
     sub.add_parser("check", help="settings, folders and the LLM server, in plain words")
@@ -247,7 +253,7 @@ def _run(args, settings) -> int:
     if args.command == "refresh":
         from .refresh import run as refresh_run
         return refresh_run(settings, workers=args.workers, model=args.model, skip_internet=args.skip_internet,
-                           only_steps=args.steps)
+                           only_steps=args.steps, mode=args.mode)
     if args.command == "unload":
         from .llm import unload
         for model in [args.model] if args.model else list(dict.fromkeys([settings.card_model, settings.genre_model])):
@@ -366,7 +372,7 @@ def _run(args, settings) -> int:
             print(f"[ladders] done: {draft(settings, args.model or settings.slider_model, only_axis=args.axis)}")
     elif args.command == "harvest":
         from .harvest import harvest
-        print(f"[harvest] done: {harvest(settings, only=args.only, limit=args.limit, force=args.force)}")
+        print(f"[harvest] done: {harvest(settings, only=args.only, limit=args.limit, force=args.force, oldest=args.oldest)}")
     elif args.command == "pairs":
         from .harvest import count_pairs, show, wishlist
         if args.show:
@@ -387,7 +393,7 @@ def _run(args, settings) -> int:
             connection.commit()
             connection.close()
         else:
-            print(f"[community] done: {community.collect(settings, only=args.only, limit=args.limit, force=args.force, refresh_days=args.refresh_days)}")
+            print(f"[community] done: {community.collect(settings, only=args.only, limit=args.limit, force=args.force, refresh_days=args.refresh_days, new_only=args.new_only, oldest=args.oldest)}")
             if getattr(settings, "prompt_library_auto", True):      # new community prompts -> the prompt library
                 try:
                     from .prompt_library import build as _prompts_build

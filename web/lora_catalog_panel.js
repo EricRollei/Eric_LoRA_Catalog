@@ -5,8 +5,12 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const JOBS = [
-  { command: "refresh", label: "Refresh catalog", tip: "Every step after adding LoRAs: index, hash, Civitai data, cards for new LoRAs, genre and mood, review pages, facets. Each step skips what is done." },
-  { command: "cards", label: "Card new LoRAs", tip: "The vision model writes a card for every LoRA without one." },
+  { command: "refresh", label: "Add new LoRAs", primary: true, options: { mode: "new" },
+    tip: "The everyday one, after adding LoRAs: every step (index, hash, Civitai lookup, creators, images, audience data, cards, genre and mood, trigger recipes, review pages, the Suggester's table), each only for LoRAs not done yet." },
+  { command: "refresh", label: "Full refresh", options: { mode: "full" },
+    confirm: "Full refresh: also re-fetches Civitai audience data for LoRAs last fetched over 30 days ago (the 400 oldest per run). This can take hours and keeps the GPU / LLM busy.\n\nFor new LoRAs, 'Add new LoRAs' is all you need.\n\nAre you really sure you want a full refresh?",
+    tip: "Occasional: everything 'Add new LoRAs' does, plus refreshing old Civitai audience data (download counts, real weights, community prompts) - the 400 oldest per run. Slow." },
+  { command: "cards", label: "Card new LoRAs", tip: "Only writes cards (vision model) for LoRAs without one - no genre / mood, trigger recipes or Suggester table. Use 'Add new LoRAs' for the whole job." },
   { command: "genre-mood", label: "Genre & mood", tip: "Genre and mood for cards that have none yet (text model)." },
   { command: "facets", label: "Rebuild facets", tip: "The table the LoRA Suggester reads. Run after editing cards outside the editor." },
   { command: "export-sidecars", label: "Forge/A1111 sidecars", tip: "Write <name>.json next to each LoRA (trigger words, preferred weight) for Forge and AUTOMATIC1111. Never touches a sidecar this tool did not write.", options: { write: true } },
@@ -74,8 +78,9 @@ function buildPanel(root) {
   let lastLog = "refresh";
 
   for (const job of JOBS) {
-    const button = el("button", { title: job.tip, class: job.command === "refresh" ? "primary" : "", text: job.label });
+    const button = el("button", { title: job.tip, class: job.primary ? "primary" : "", text: job.label });
     button.onclick = async () => {
+      if (job.confirm && !window.confirm(job.confirm)) return;     // 2026-11-18: the full refresh asks first
       try {
         const result = await post("/lora_catalog/job", { command: job.command, options: job.options || {} });
         toast("info", "LoRA Catalog", `${job.label} started (pid ${result.pid})`);

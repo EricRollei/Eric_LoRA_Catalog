@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Checkpoint report</title>
+<style>
+body { font:14px system-ui, sans-serif; margin:0; background:#f4f1ea; color:#222; }
+header { padding:12px 18px; background:#3a2508; color:#f6e7c8; } header a { color:#f0c36a; }
+main { padding:14px 18px; } .muted { color:#777; } table { border-collapse:collapse; margin:10px 0; background:#fff; }
+th, td { border:1px solid #ddd; padding:4px 7px; text-align:right; white-space:nowrap; } th { background:#efe8da; position:sticky; top:0; }
+td.l, th.l { text-align:left; } tr.base td { background:#fff6df; } .good { color:#0a7a2f; font-weight:600; } .bad { color:#b3261e; }
+details { background:#fff; border:1px solid #ddd; border-radius:6px; margin:6px 0; padding:6px 10px; } summary { cursor:pointer; font-weight:600; }
+.note { background:#fff8e6; border:1px solid #e6cf8f; padding:8px 10px; border-radius:6px; margin:8px 0; max-width:1100px; }
+.grid2 { display:flex; gap:18px; flex-wrap:wrap; } .grid2 table { margin:4px 0; }
+</style><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='5' fill='%233a2508'/%3E%3Crect x='7' y='17' width='4' height='9' fill='%23f0a52a'/%3E%3Crect x='14' y='11' width='4' height='15' fill='%23f0a52a'/%3E%3Crect x='21' y='6' width='4' height='20' fill='%23f0a52a'/%3E%3C/svg%3E">
+</head><body>
+<header><b>Checkpoint report</b> <span id="sw"></span> &nbsp; <a id="back" href="/sweeps">back to the sweep</a></header>
+<main>
+<div class="note" id="caveat"></div>
+<div id="out">loading...</div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const id = new URLSearchParams(location.search).get("id") || "";
+const f = (v, d = 1) => v == null ? '<span class="muted">-</span>' : (+v).toFixed(d);
+const delta = v => v == null ? '<span class="muted">-</span>' : `<span class="${v > 2 ? "good" : v < -2 ? "bad" : ""}">${v > 0 ? "+" : ""}${(+v).toFixed(1)}</span>`;
+const short = s => String(s).replace(/^\d{5,}_/, "");
+async function main() {
+  $("#sw").textContent = id; $("#back").href = "/sweeps#" + encodeURIComponent(id);
+  const r = await (await fetch("/api/report?id=" + encodeURIComponent(id))).json();
+  if (r.error) { $("#out").textContent = r.error; return; }
+  $("#caveat").innerHTML = `<b>How to read this.</b> Numbers are <b>vision-check prompt adherence</b> (0-100; ${r.vision_cells} of ${r.total_cells} images checked) unless marked <b>&#9733;</b> = your stars
+    (${r.rated_cells} images rated so far - the compare view on the Sweeps page is the quick way to add them). "vs base" = the same prompt and seed on <b>${esc(short(r.base || "?"))}</b>.
+    Adherence says whether the picture <i>contains</i> what the prompt asks for - not whether it is beautiful; for looks and best settings your stars decide.`;
+  const cats = r.categories;
+  let h = `<h3>Overview - block A (every prompt x 3 seeds at the reference recipe)</h3><table><tr><th class="l">checkpoint</th><th>&#9733;</th><th>adherence</th><th>vs base</th>
+    ${cats.map(c => `<th>${esc(c)}<br><span class="muted">vs base</span></th>`).join("")}<th>flaws %</th><th>LoRA take<br><span class="muted">style shift</span></th><th>LoRA vs ref<br><span class="muted">adherence</span></th><th>distill<br><span class="muted">0 / .5 / 1</span></th><th>s / image</th><th>format</th></tr>`;
+  for (const c of r.checkpoints) {
+    const d = c.distill;
+    h += `<tr class="${c.is_base ? "base" : ""}"><td class="l"><b>${esc(short(c.checkpoint))}</b>${c.is_base ? " (base)" : ""}</td><td>${f(c.stars)}</td><td>${f(c.adh)}</td><td>${c.is_base ? "" : delta(c.vs_base)}</td>
+      ${cats.map(k => `<td title="adherence ${c.categories[k].adh ?? "-"}${c.categories[k].stars != null ? " / stars " + c.categories[k].stars : ""}">${c.is_base ? f(c.categories[k].adh) : delta(c.categories[k].vs_base)}${c.categories[k].stars != null ? ` <span class="muted">&#9733;${f(c.categories[k].stars)}</span>` : ""}</td>`).join("")}
+      <td>${c.flaw_rate}</td><td>${f(c.lora.shift, 2)}</td><td>${delta(c.lora.vs_ref)}</td><td>${f(d["0"], 0)} / ${f(d["0.5"], 0)} / ${f(d["1.0"], 0)}</td><td>${f(c.sec)}</td><td>${esc(c.format)}</td></tr>`;
+  }
+  h += `</table><div class="muted">Sorted by your stars (once rated), then adherence vs base. Category cells: difference from base in adherence points (base row: its own adherence).
+    LoRA take: CSD style shift of the 9 LoRA images vs their no-LoRA reference - higher = the LoRAs change the look more. LoRA vs ref: adherence with the LoRA minus without (style LoRAs usually cost some).
+    distill: adherence without the turbo distill delta (0) and with it at 0.5 / 1.0.</div><h3>Per checkpoint - settings (blocks B1-B4) and flaws</h3>`;
+  for (const c of r.checkpoints) {
+    h += `<details><summary>${esc(short(c.checkpoint))} <span class="muted">- ${c.cells} images, ${c.rated} rated</span></summary><div class="grid2">
+      <table><tr><th class="l">recipe - all of B1 + the reference<br><span class="muted">same 2 prompts, seed 101</span></th><th>&#9733;</th><th>adherence</th><th>sharpness</th><th>clipped %</th><th>s / img</th></tr>${c.recipes.map(x => `<tr><td class="l">${esc(x.recipe)}</td><td>${f(x.stars)}</td><td>${f(x.adh)}</td><td>${x.sharp == null ? "-" : Math.round(x.sharp).toLocaleString()}</td><td>${f(x.clip, 2)}</td><td>${f(x.time)}</td></tr>`).join("")}</table>
+      <table><tr><th class="l">shift mu (B2)</th><th>adherence</th></tr>${Object.entries(c.mu).map(([k, v]) => `<tr><td class="l">${k}</td><td>${f(v)}</td></tr>`).join("")}</table>
+      <table><tr><th class="l">eta (B3)</th><th>adherence</th></tr>${Object.entries(c.eta).map(([k, v]) => `<tr><td class="l">${k}</td><td>${f(v)}</td></tr>`).join("")}</table>
+      <table><tr><th class="l">cond_rebalance (B4)</th><th>adherence</th></tr>${Object.entries(c.cond).map(([k, v]) => `<tr><td class="l">${k}</td><td>${f(v)}</td></tr>`).join("")}</table>
+      <table><tr><th class="l">vision flags</th><th>images</th></tr>${Object.entries(c.flaws).map(([k, v]) => `<tr><td class="l">${esc(k)}</td><td>${v}</td></tr>`).join("") || '<tr><td class="l muted">none</td><td></td></tr>'}</table>
+      </div></details>`;
+  }
+  $("#out").innerHTML = h;
+}
+main().catch(e => { $("#out").textContent = "could not load: " + e.message; });
+</script></body></html>

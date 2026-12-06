@@ -69,8 +69,10 @@ FLAWS = [
     ("faces or hands broken", "training", "h"), ("anatomy wrong", "training", "a"),
     ("artifacts, noise or banding", "training", "x"), ("overcooked or too strong", "strength", "o"),
     ("too weak", "strength", ""), ("style didn't show", "fit", "w"), ("colour cast", "training", ""),
-    ("oversaturated", "training", "v"), ("washed out or flat", "training", ""), ("soft or blurry", "training", "b"),
+    ("oversaturated", "training", "y"), ("washed out or flat", "training", ""), ("soft or blurry", "training", "b"),
     ("unwanted NSFW", "training", "n"),
+    # 2026-12-01 (Eric): generation defects that plague checkpoint / settings tests
+    ("dark spots", "training", ""), ("water drops or wet look", "training", ""), ("white specks", "training", ""),
 ]
 PRAISE = ["great colour", "great detail", "great composition", "great lighting", "great texture or brushwork",
           "true to its style", "keeps the subject", "follows the prompt", "strong mood", "clean and coherent"]
@@ -114,7 +116,13 @@ def _cell_settings(cell: Dict[str, Any], varying: set) -> List[Dict[str, Any]]:
         out.append({"t": st.upper(), "stage": True})
         sampler = str(r.get(f"{st}_sampler", ""))
         add(f"{st}_sampler", sampler)
-        add(f"{st}_schedule", str(r.get(f"{st}_schedule", "")))
+        # 2026-12-02: a saved sigma curve replaces the schedule - show the curve's name, not the unused schedule
+        ov = cell.get("overrides") or {}                      # the curve is a plan key, not in the resolved panel values
+        curve = (ov.get("sigma_profile") or r.get("sigma_profile")) if st == "s1" else (ov.get(f"{st}_sigma_profile") or r.get(f"{st}_sigma_profile"))
+        if curve:
+            add("sigma_profile" if st == "s1" else f"{st}_sigma_profile", f"curve {curve}")
+        else:
+            add(f"{st}_schedule", str(r.get(f"{st}_schedule", "")))
         add(f"{st}_steps", f"{r.get(f'{st}_steps')} steps")
         if sampler.startswith("lcm_hybrid"):
             handoff = num(r.get(f"{st}_hybrid_handoff"))
@@ -134,7 +142,12 @@ def _cell_settings(cell: Dict[str, Any], varying: set) -> List[Dict[str, Any]]:
     if any_eta and r.get("churn_form"):
         add("churn_form", f"churn {r.get('churn_form')}")
     if r.get("distilled_shift"):
-        add("distilled_shift", f"shift {r.get('distilled_shift')}")
+        shift = f"shift {r.get('distilled_shift')}"
+        if str(r.get("distilled_shift")) == "manual":           # 2026-12-02: the mu values themselves
+            mus = [f"{st} {num(r.get(f'shift_mu_{st}')):g}" for st in stages if r.get(f"shift_mu_{st}") is not None]
+            if mus:
+                shift += " mu " + (mus[0].split(" ", 1)[1] if len(mus) == 1 else " / ".join(mus))
+        add("distilled_shift", shift)
     add("seed", f"seed {cell.get('seed') if cell.get('seed') is not None else r.get('seed')}")
     return out
 
@@ -166,6 +179,16 @@ def score_of(row) -> Optional[float]:
     if row["stars"]:
         return float(row["stars"])
     return VERDICT_SCORE.get(row["verdict"] or "")
+
+
+def cell_checkpoint(manifest: Dict[str, Any], cell: Dict[str, Any]) -> str:
+    """The checkpoint a cell really ran on (2026-11-20): in a checkpoint sweep each cell names its own (overrides
+    'checkpoint', a path under diffusion_models), while the manifest only says '4ckpts'. Returned as the file's stem,
+    the same form single-checkpoint sweeps use."""
+    own = str((cell.get("overrides") or {}).get("checkpoint") or "")
+    if own:
+        return os.path.splitext(os.path.basename(own.replace("\\", "/")))[0]
+    return str(manifest.get("checkpoint", "") or "")
 
 
 class Sweeps:
@@ -267,6 +290,13 @@ class Sweeps:
                 "where sweep_id = ?", (sweep_id,))}
             names = self._names(connection)
         cells = []
+        # the vision model's results for this sweep (vision_check.py, 2026-11-01)
+        try:
+            with self.connect() as _vc:
+                _vis = {r[0]: {"score": r[1], "found": json.loads(r[2] or "[]")} for r in _vc.execute(
+                    "select cell_file, score, found from vision_checks where sweep_id = ?", (sweep_id,))}
+        except sqlite3.Error:
+            _vis = {}
         # settings that differ between this sweep's cells (2026-10-30) - highlighted in the zoom's settings line
         seen_values: Dict[str, set] = {}
         for cell in manifest.get("cells") or []:
@@ -298,6 +328,7 @@ class Sweeps:
                           "ptype": mark.get("prompt_type") or "",
                           "fit": round(sum(fit_values) / len(fit_values), 2) if fit_values else None,
                           "marked": bool(mark),
+                          "vision": _vis.get(cell.get("file")),
                           "info": {"prompt": overrides.get("prompt", ""), "words": cell.get("words") or "",
                                    "settings": _cell_settings(cell, varying)},
                           # a one-LoRA cell with its own prompt (a trigger test): its words can become the pick
@@ -453,8 +484,9 @@ class Sweeps:
                     stars = excluded.stars, tags = excluded.tags, subject = excluded.subject, words = excluded.words,
                     word_mode = excluded.word_mode, sampler = excluded.sampler, steps = excluded.steps,
                     aspects = coalesce(excluded.aspects, stacks.aspects), push = excluded.push,
-                    prompt_base = excluded.prompt_base, prompt_type = excluded.prompt_type, fit = excluded.fit""",
-                (new_verdict, sweep_id, file_name, image_path, manifest.get("checkpoint", ""), base_model, prompt,
+                    prompt_base = excluded.prompt_base, prompt_type = excluded.prompt_type, fit = excluded.fit,
+                    checkpoint = excluded.checkpoint""",
+                (new_verdict, sweep_id, file_name, image_path, cell_checkpoint(manifest, cell), base_model, prompt,
                  cell.get("seed"), json.dumps(loras, ensure_ascii=False), key, len(swept), keep_notes,
                  datetime.now().isoformat(timespec="seconds"), new_stars, json.dumps(new_tags, ensure_ascii=False),
                  ctx["subject"], ctx["words"], ctx["word_mode"], ctx["sampler"], ctx["steps"],

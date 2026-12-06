@@ -157,7 +157,9 @@ def _reactions(stats: Dict[str, Any]) -> int:
     return int(sum(int(stats.get(k) or 0) for k in ("likeCount", "heartCount", "laughCount", "cryCount")))
 
 
-def harvest(settings: Settings, only: str = "", limit: int = 0, force: bool = False) -> Dict[str, int]:
+def harvest(settings: Settings, only: str = "", limit: int = 0, force: bool = False, oldest: int = 0) -> Dict[str, int]:
+    """oldest N (2026-11-18, the full refresh): besides LoRAs never harvested, re-fetch the N harvested longest ago,
+    so Discover's pair counts keep up a few hundred at a time."""
     connection = sqlite3.connect(settings.catalog_path, timeout=120)
     connection.row_factory = sqlite3.Row
     ensure(connection)
@@ -169,6 +171,11 @@ def harvest(settings: Settings, only: str = "", limit: int = 0, force: bool = Fa
     seeds = list(connection.execute(f"select path, civitai_version_id from loras where {where} order by rel_dir", params))
     done = {row[0] for row in connection.execute("select version_id from harvest_seeds where status = 'ok'")}
     todo = [s for s in seeds if force or int(s["civitai_version_id"]) not in done]
+    if oldest and not force:
+        when = {r[0]: r[1] or "" for r in connection.execute("select version_id, fetched_at from harvest_seeds")}
+        old = sorted((s for s in seeds if int(s["civitai_version_id"]) in done),
+                     key=lambda s: when.get(int(s["civitai_version_id"]), ""))[:oldest]
+        todo += old
     already = len(seeds) - len(todo)
     if limit:
         todo = todo[:limit]

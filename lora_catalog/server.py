@@ -72,6 +72,8 @@ from .organise import Organiser
 from .search import SearchIndex
 from . import style
 from .stacks import Sweeps
+from .card_examples import CardExamples
+from .civitai_post import CivitaiPoster, CivitaiError
 from .vocab import NSFW_TERMS, _civitai_nsfw, load_vocab, prefill
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -145,6 +147,8 @@ class Editor:
         self.search = SearchIndex(settings)
         self.organiser = Organiser(settings)
         self.sweeps = Sweeps(settings)
+        self.cardex = CardExamples(settings, self.sweeps)
+        self.civitai = CivitaiPoster(settings, self.sweeps, self.cardex)     # 2026-11-20: post to Civitai   # 2026-11-17: your sweep pairs on the cards
         self.style_index = style.StyleIndex(settings)     # stored vectors; no torch needed
         self.style_model = style.ModelHolder(settings)    # loaded on the first image search, unloaded when idle
         threading.Thread(target=self.organiser.folders, daemon=True).start()   # folder panel ready before it opens
@@ -864,6 +868,15 @@ def make_handler(editor: Editor):
                 elif url.path == "/api/queue":
                     self._json(editor.queue(query.get("shelf", ""), query.get("order", "priority"), query.get("status", "todo"),
                                             query.get("rating", "any"), query.get("q", ""), query.get("folder", "")))
+                elif url.path in ("/report", "/report.html"):         # 2026-11-29: checkpoint report
+                    with open(os.path.join(HERE, "report.html"), "rb") as handle:
+                        self._send(200, handle.read(), "text/html; charset=utf-8")
+                elif url.path == "/api/report":
+                    from . import ckpt_report
+                    try:
+                        self._json(ckpt_report.build(editor.sweeps, editor.settings, query.get("id", "")))
+                    except Exception as _e:
+                        self._json({"error": f"{type(_e).__name__}: {_e}"})
                 elif url.path in ("/sweeps", "/sweeps.html"):
                     with open(os.path.join(HERE, "sweeps.html"), "rb") as handle:
                         self._send(200, handle.read(), "text/html; charset=utf-8")
@@ -874,7 +887,83 @@ def make_handler(editor: Editor):
                 elif url.path == "/api/sweeps":
                     self._json(editor.sweeps.list())
                 elif url.path == "/api/sweep":
-                    self._json(editor.sweeps.cells(query.get("id", "")))
+                    data = editor.sweeps.cells(query.get("id", ""))
+                    on = editor.cardex.on_card(query.get("id", ""))      # 2026-11-17: already on the LoRA's card
+                    if style.available(editor.settings) == "":          # 2026-11-18: measure its pairs (background)
+                        editor.cardex.measure_sweep_async(query.get("id", ""), editor.style_model)
+                    for cell in data.get("cells") or []:
+                        cell["on_card"] = cell.get("file") in on
+                    try:                                                # 2026-11-25: each cell's checkpoint
+                        import re as _re
+                        from .stacks import cell_checkpoint as _cc
+                        _man = editor.sweeps.manifest(query.get("id", ""))
+                        _by = {c.get("file"): c for c in _man.get("cells") or []}
+                        for cell in data.get("cells") or []:
+                            _ck = _cc(_man, _by.get(cell.get("file")) or {})
+                            cell["checkpoint"] = _re.sub(r"^\d{5,}_", "", _ck or "")
+                    except Exception as _e:
+                        print(f"[sweeps] checkpoints: {_e}")
+                    try:                                                # 2026-12-02: the sweep's scores.csv
+                        import csv as _csv
+                        _sp = os.path.join(editor.sweeps.folder(query.get("id", "")), "scores.csv")
+                        if os.path.isfile(_sp):
+                            _sc = {}
+                            with open(_sp, encoding="utf-8") as _fh:
+                                for _row in _csv.DictReader(_fh):
+                                    _vals = {}
+                                    for _k, _v in _row.items():
+                                        if _k == "filename":
+                                            continue
+                                        try:
+                                            _vals[_k] = float(_v)
+                                        except (TypeError, ValueError):
+                                            pass
+                                    _sc[_row.get("filename")] = _vals
+                            for cell in data.get("cells") or []:
+                                if cell.get("file") in _sc:
+                                    cell["scores"] = _sc[cell["file"]]
+                    except Exception as _e:
+                        print(f"[sweeps] scores.csv: {_e}")
+                    try:                                                # 2026-11-29: compare view groups
+                        from . import ckpt_report as _cr
+                        _cr.annotate_cells(editor.sweeps, query.get("id", ""), data.get("cells") or [])
+                    except Exception as _e:
+                        print(f"[sweeps] compare groups: {_e}")
+                    try:                                                # 2026-11-20: the LoRA's Civitai page
+                        editor.civitai.add_links(data.get("cells") or [])
+                    except Exception as _e:
+                        print(f"[sweeps] civitai links: {_e}")
+                    self._json(data)
+                elif url.path == "/api/civitai/info":
+                    try:
+                        self._json(editor.civitai.info(query.get("id", ""), query.get("file", "")))
+                    except Exception as _e:
+                        self._json({"error": str(_e)})
+                elif url.path == "/api/card_examples":
+                    _p = query.get("path", "")
+                    try:
+                        _style = editor.cardex.style_summary(_p)
+                    except Exception as _e:              # noqa: BLE001 - the examples still show
+                        _style = {"n": 0, "error": str(_e)}
+                    self._json({"examples": editor.cardex.for_card(_p), "style": _style,
+                                "unmeasured": len(editor.cardex.unmeasured(_p)),
+                                "undescribed": len(editor.cardex.undescribed(_p)),
+                                "style_ready": style.available(editor.settings) == ""})
+                elif url.path == "/cardex":
+                    data = editor.cardex.image(int(query.get("ex", "0") or 0), query.get("which", "lora"),
+                                               int(query.get("side", "512") or 0))
+                    if data is None:
+                        self._send(404, b"", "text/plain")
+                    else:
+                        self._send(200, data, "image/jpeg")
+                elif url.path == "/api/stacks/vision":            # 2026-11-01: vision check status
+                    if getattr(editor, "vision", None) is None:
+                        from .vision_check import VisionChecker
+                        editor.vision = VisionChecker(editor.sweeps); editor.vision.cardex = editor.cardex; editor.vision.style_holder = (editor.style_model if style.available(editor.settings) == '' else None)
+                    if query.get("file"):                         # one cell's full result (detail view)
+                        self._json(editor.vision.detail(query.get("id", ""), query.get("file", "")))
+                    else:
+                        self._json(editor.vision.status(query.get("id", "")))
                 elif url.path == "/api/stacks/summary":
                     self._json({"stacks": editor.sweeps.summary(), "pairs": editor.sweeps.pairs()})
                 elif url.path == "/sharefile":
@@ -949,6 +1038,29 @@ def make_handler(editor: Editor):
                     self._json(editor.set_word_options(body))
                 elif url.path == "/api/prompt_words/cell":
                     self._json(editor.pick_from_cell(body))
+                elif url.path == "/api/civitai/post":          # 2026-11-20: draft post (+ review) on Civitai
+                    try:
+                        self._json(editor.civitai.post(str(body.get("id") or ""), str(body.get("file") or ""),
+                                                       pair=bool(body.get("pair", True)),
+                                                       include_prompt=bool(body.get("include_prompt")),
+                                                       title=str(body.get("title") or ""), detail=str(body.get("detail") or ""),
+                                                       publish=bool(body.get("publish")), review=body.get("review") or None))
+                    except Exception as _e:
+                        self._json({"ok": False, "error": f"{type(_e).__name__}: {_e}"})
+                elif url.path == "/api/card_examples/add":
+                    self._json(editor.cardex.add(str(body.get("id") or ""), str(body.get("file") or ""),
+                                                 editor.style_model if style.available(editor.settings) == "" else None))
+                elif url.path == "/api/card_examples/describe":      # 2026-11-18: the vision model words each pair
+                    self._json(editor.cardex.describe(editor.cardex.undescribed(str(body.get("path") or ""))))
+                elif url.path == "/api/card_examples/measure":
+                    _ids = editor.cardex.unmeasured(str(body.get("path") or ""))
+                    _why = style.available(editor.settings)
+                    self._json({"ok": False, "error": _why} if _why else
+                               {"ok": True, "measured": editor.cardex.measure(_ids, editor.style_model) if _ids else 0})
+                elif url.path == "/api/card_examples/remove":
+                    self._json(editor.cardex.remove(int(body.get("example") or 0)))
+                elif url.path == "/api/card_examples/main":
+                    self._json(editor.cardex.set_main(int(body.get("example") or 0)))
                 elif url.path == "/api/stacks/mark":
                     # 2026-10-16: stars and tags too; a field left out keeps the cell's value, clear removes the mark
                     self._json(editor.sweeps.mark(
@@ -966,6 +1078,14 @@ def make_handler(editor: Editor):
                     self._json({"ok": True, "pid": os.getpid()})
                     if getattr(editor, "httpd", None) is not None:
                         threading.Thread(target=editor.httpd.shutdown, daemon=True).start()
+                elif url.path == "/api/stacks/vision":            # 2026-11-01: start / stop the vision check
+                    if getattr(editor, "vision", None) is None:
+                        from .vision_check import VisionChecker
+                        editor.vision = VisionChecker(editor.sweeps); editor.vision.cardex = editor.cardex; editor.vision.style_holder = (editor.style_model if style.available(editor.settings) == '' else None)
+                    sid = str(body.get("id") or "")
+                    act = body.get("action")
+                    self._json(editor.vision.stop(sid) if act == "stop" else
+                               editor.vision.start(sid, force=(act == "recheck")))
                 elif url.path == "/api/stacks/update":
                     # 2026-10-17: prompt fit / type for older marks, then refit the marks model (markmodel.py)
                     filled = editor.sweeps.backfill()

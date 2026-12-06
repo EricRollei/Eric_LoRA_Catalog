@@ -484,7 +484,11 @@ def pick_test_prompts(connection: sqlite3.Connection, version_id: int) -> int:
     return len(chosen)
 
 
-def collect(settings: Settings, only: str = "", limit: int = 0, force: bool = False, refresh_days: int = 30) -> Dict[str, int]:
+def collect(settings: Settings, only: str = "", limit: int = 0, force: bool = False, refresh_days: int = 30,
+            new_only: bool = False, oldest: int = 0) -> Dict[str, int]:
+    """new_only (2026-11-18, the "Add new LoRAs" refresh): only versions never fetched before.
+    oldest N (the full refresh): of the due ones, only the N fetched longest ago (never-fetched first), so the
+    monthly re-fetch is spread over several runs instead of one 4-hour lump."""
     connection = sqlite3.connect(settings.catalog_path, timeout=120)
     connection.row_factory = sqlite3.Row
     ensure(connection)
@@ -510,6 +514,16 @@ def collect(settings: Settings, only: str = "", limit: int = 0, force: bool = Fa
     todo = [r for r in unique if force or int(r["civitai_version_id"]) not in fresh | gone]
     skipped_gone = sum(1 for r in unique if int(r["civitai_version_id"]) in gone) if not force else 0
     recent = len(unique) - len(todo) - skipped_gone
+    if new_only and not force:
+        ever = {r[0] for r in connection.execute("select version_id from community_stats")}
+        todo = [r for r in todo if int(r["civitai_version_id"]) not in ever]
+    elif oldest and not force:
+        last = {r[0]: r[1] or "" for r in connection.execute("select version_id, fetched_at from community_stats")}
+        todo.sort(key=lambda r: last.get(int(r["civitai_version_id"]), ""))
+        if len(todo) > oldest:
+            print(f"[community] {len(todo)} due; this run takes the {oldest} fetched longest ago (the rest next time)",
+                  flush=True)
+            todo = todo[:oldest]
     if limit:
         todo = todo[:limit]
     collector = Collector(settings)

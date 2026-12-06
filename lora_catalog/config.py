@@ -96,6 +96,11 @@ def _detect(*parts: str) -> str:
 
 @dataclass
 class Settings:
+    # Vision check of a sweep (2026-11-18): models already loaded in LM Studio / Ollama that are good enough to use
+    # instead of loading card_model (by model id), and whether to unload other loaded models first so two models are
+    # never held in VRAM at once.
+    vision_ok_models: List[str] = field(default_factory=list)
+    vision_eject_others: bool = True
     # LoRA libraries to index (folders holding .safetensors files, sorted into any sub-folders you like).
     library_roots: List[str] = field(default_factory=list)
     # The catalog database. Blank: DATA_DIR/lora_catalog.sqlite.
