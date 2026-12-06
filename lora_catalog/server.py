@@ -959,7 +959,9 @@ def make_handler(editor: Editor):
                 elif url.path == "/api/stacks/vision":            # 2026-11-01: vision check status
                     if getattr(editor, "vision", None) is None:
                         from .vision_check import VisionChecker
-                        editor.vision = VisionChecker(editor.sweeps); editor.vision.cardex = editor.cardex; editor.vision.style_holder = (editor.style_model if style.available(editor.settings) == '' else None)
+                        editor.vision = VisionChecker(editor.sweeps)
+                        editor.vision.cardex = editor.cardex
+                        editor.vision.style_holder = (editor.style_model if style.available(editor.settings) == '' else None)
                     if query.get("file"):                         # one cell's full result (detail view)
                         self._json(editor.vision.detail(query.get("id", ""), query.get("file", "")))
                     else:
@@ -1081,7 +1083,9 @@ def make_handler(editor: Editor):
                 elif url.path == "/api/stacks/vision":            # 2026-11-01: start / stop the vision check
                     if getattr(editor, "vision", None) is None:
                         from .vision_check import VisionChecker
-                        editor.vision = VisionChecker(editor.sweeps); editor.vision.cardex = editor.cardex; editor.vision.style_holder = (editor.style_model if style.available(editor.settings) == '' else None)
+                        editor.vision = VisionChecker(editor.sweeps)
+                        editor.vision.cardex = editor.cardex
+                        editor.vision.style_holder = (editor.style_model if style.available(editor.settings) == '' else None)
                     sid = str(body.get("id") or "")
                     act = body.get("action")
                     self._json(editor.vision.stop(sid) if act == "stop" else
